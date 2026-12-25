@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="client" content="__NONCE__" />
+    <title>CadMotion · build123d</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/mark.svg" alt="" />CadMotion</div>
+      <button class="icon" id="toggleTree" style="display: none" data-i="tree" title="模型树"></button
+      ><button id="file" title="在编辑器中打开源文件">
+        <i data-i="code"></i><b id="filename">连接本机</b><i data-i="external"></i>
+      </button>
+      <button id="watch" title="点击暂停或恢复文件监听"><em></em><span>实时同步</span></button
+      ><button class="icon" id="reload" title="重新生成 · R" data-i="redo"></button>
+      <div class="space"></div>
+      <div class="drop">
+        <button id="samples">示例 <i data-i="down"></i></button>
+        <div class="menu" id="sampleMenu" hidden>
+          <button data-example="carriage">直线滑台与拆装</button>
+          <button data-example="start">参数化安装板</button>
+          <button data-example="crank">曲柄滑块机构</button>
+        </div>
+      </div>
+      <button id="open" class="primary"><i data-i="folder"></i>打开文件</button>
+      <button
+        class="icon"
+        id="togglePanel"
+        style="display: none"
+        data-i="sliders"
+        title="属性面板"
+      ></button>
+      <div class="drop">
+        <button class="icon" id="more" data-i="more" title="导出与服务选项"></button>
+        <div class="menu" id="commands" hidden>
+          <button id="edit"><i data-i="code"></i>编辑源文件</button
+          ><button id="export"><i data-i="download"></i>导出当前姿态 STEP</button
+          ><button id="details"><i data-i="terminal"></i>构建日志</button
+          ><button id="about"><i data-i="help"></i>操作说明</button
+          ><button id="stop"><i data-i="power"></i>停止本地服务</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <aside id="left">
+        <div class="heading">
+          <h2>模型树</h2>
+          <span id="count" class="badge">0</span>
+          <div class="space"></div>
+          <button class="icon" id="showAll" title="显示所有零件" data-i="eye"></button
+          ><button class="icon" id="fold" title="收起或展开分组" data-i="fold"></button>
+        </div>
+        <div class="search">
+          <i data-i="search"></i
+          ><input
+            id="search"
+            type="search"
+            placeholder="按零件名或分组筛选"
+            autocomplete="off"
+            aria-label="筛选零件"
+          />
+        </div>
+        <div class="tree" id="tree"></div>
+        <div id="isolationBar" hidden>
+          <span id="hiddenCount" role="status"></span>
+          <button id="restoreVisibility" title="恢复隐藏其他之前的显示状态">恢复显示</button>
+        </div>
+        <div class="bottomhint"><i data-i="mouse"></i><span>按住 Ctrl 可多选</span></div>
+      </aside>
+      <section id="workspace">
+        <div id="stage">
+          <div id="view"></div>
+          <div id="toolbar" class="float">
+            <button id="reset" class="icon" data-i="home" title="等轴视图 · H"></button
+            ><button id="frontView" title="正视图">正视</button
+            ><button id="sideView" title="侧视图">侧视</button
+            ><button id="fit" class="icon" data-i="fit" title="适配窗口 · F"></button
+            ><span class="sep"></span>
+            <button id="edges" class="icon" title="显示轮廓 · E" data-i="edges"></button
+            ><button id="grid" class="icon" data-i="grid" title="基准网格 · G"></button
+            ><span class="sep"></span> <button id="clip"><i data-i="slice"></i>剖切</button
+            ><button id="explode"><i data-i="layers"></i>分解</button
+            ><button id="assemble" hidden>装配</button><button id="normal" hidden>运动</button>
+          </div>
+          <div id="axis" title="点击坐标轴切换正交方向"></div>
+          <div id="scale">
+            <div id="ruler"></div>
+            <span>mm</span>
+          </div>
+          <div class="navhint">左键旋转<span>·</span>右键平移<span>·</span>滚轮缩放</div>
+          <div id="banner" hidden></div>
+          <div id="loading">
+            <img src="/mark.svg" alt="" /><b>正在构建模型</b>
+            <div class="progress"></div>
+            <small>加载本地 CAD 内核</small>
+          </div>
+          <div id="notify" role="status" hidden></div>
+        </div>
+        <div id="timeline">
+          <div class="player">
+            <button class="primary icon" id="play" title="播放 / 暂停 · 空格" data-i="play"></button
+            ><button class="icon" data-i="back" id="back" title="回到起点"></button
+            ><span id="time">0.00</span><span id="duration"> / 0 s</span>
+            <div class="space"></div>
+            <span class="sub" id="frame"></span
+            ><button class="icon" id="loop" data-i="loop" title="循环播放"></button
+            ><select id="speed" aria-label="播放速度">
+              <option>0.25×</option>
+              <option>0.5×</option>
+              <option selected>1×</option>
+              <option>1.5×</option>
+              <option>2×</option>
+            </select>
+          </div>
+          <div class="rail">
+            <input type="range" id="scrub" min="0" max="10000" value="0" aria-label="装配时间轴" />
+            <div id="markers"></div>
+          </div>
+        </div>
+      </section>
+      <aside id="right">
+        <section id="summary">
+          <div class="eyebrow"><i data-i="cube"></i><span id="kind">装配体</span></div>
+          <h1 id="title">CadMotion</h1>
+          <div id="size"></div>
+          <div id="selTools" hidden>
+            <button id="hide">隐藏</button>
+            <button id="isolate" title="保留所有选中零件，隐藏其他零件">隐藏其他</button>
+            <button id="clear">清除选择</button>
+          </div>
+        </section>
+        <section id="pairSection" hidden>
+          <h2>实时表面距离</h2>
+          <div id="near"></div>
+          <small>网格估算 · 不判定实体穿透</small>
+        </section>
+        <section id="steps" hidden>
+          <div class="heading">
+            <h2 id="stepMode">分步拆解</h2>
+            <div class="space"></div>
+            <span id="stepNo" class="badge"></span>
+          </div>
+          <div id="stepTitle"></div>
+          <select id="stageSelect" aria-label="跳转拆装步骤"></select>
+          <div class="stepBar">
+            <button id="prevStep">上一步</button><button id="nextStep">下一步</button>
+          </div>
+          <div id="taken"></div>
+          <small>金色标出当前组。完全退出后移出视图。</small>
+        </section>
+        <section id="stats" hidden>
+          <h2>运动读数</h2>
+          <div id="readouts"></div>
+        </section>
+        <section id="design" hidden>
+          <div class="heading">
+            <h2>设计参数</h2>
+            <div class="space"></div>
+            <button id="defaults" class="icon" data-i="reset" title="重置参数"></button>
+          </div>
+          <div id="params"></div>
+        </section>
+        <section id="sectionBox" hidden>
+          <div class="heading">
+            <h2>剖切平面</h2>
+            <div class="space"></div>
+            <button id="flip" class="icon" data-i="flip" title="反转剖切方向"></button
+            ><button class="icon" id="unclip" data-i="x" title="关闭剖切"></button>
+          </div>
+          <div class="seg" id="axes"><button>X</button><button>Y</button><button>Z</button></div>
+          <div class="rangeLabel">位置 <span id="planeValue"></span></div>
+          <input type="range" id="plane" min="0" max="1000" value="500" aria-label="剖切位置" />
+        </section>
+        <section id="explodeBox" hidden>
+          <div class="heading">
+            <h2>分解间距</h2>
+            <div class="space"></div>
+            <button id="collapse" class="icon" data-i="x" title="还原装配"></button>
+          </div>
+          <div class="rangeLabel">分解比例<span id="explodeValue"></span></div>
+          <input id="gap" type="range" min="0" max="100" value="45" aria-label="分解比例" />
+        </section>
+        <section id="manual" hidden>
+          <div class="heading">
+            <h2>手动试动</h2>
+            <div class="space"></div>
+            <button id="resetPose" class="icon" data-i="reset" title="重置全部试动"></button>
+          </div>
+          <div class="seg" id="directions"><button>X</button><button>Y</button><button>Z</button></div>
+          <div class="rangeLabel">
+            平移<span id="offsetText" hidden></span
+            ><label><input type="number" aria-label="输入平移毫米" id="manualD" step="0.01" /> mm</label>
+          </div>
+          <input id="offset" type="range" step="0.1" value="0" aria-label="试动平移" />
+          <div class="rangeLabel">
+            绕中心旋转<span id="angleText" hidden></span
+            ><label
+              ><input type="number" aria-label="输入角度" id="manualR" min="-180" max="180" step="0.1" />
+              °</label
+            >
+          </div>
+          <input id="angle" type="range" min="-180" max="180" value="0" aria-label="试动旋转" /><button
+            class="wide"
+            id="oscillate"
+            title="在初始位置和试动位置之间循环"
+          >
+            <i data-i="loop"></i>往复试动
+          </button>
+        </section>
+        <section id="analysis">
+          <h2>装配检查</h2>
+          <button class="wide" id="check"><i data-i="check"></i>检查当前帧干涉</button
+          ><button class="wide" id="distance"><i data-i="ruler"></i>CAD 精确测距</button>
+          <p id="advice">选中两个零件可测量间距</p>
+          <div id="report" hidden></div>
+        </section>
+      </aside>
+    </main>
+    <footer>
+      <button id="status"><em></em><span>启动中</span></button><span class="sep"></span
+      ><span id="cost"></span><span class="space"></span><span id="info"></span><span class="sep"></span
+      ><span>正交视图</span><span class="sep"></span><span>mm</span>
+    </footer>
+    <dialog id="dialog">
+      <div class="heading">
+        <h2></h2>
+        <div class="space"></div>
+        <button class="icon" data-i="x" id="close"></button>
+      </div>
+      <pre></pre>
+    </dialog>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

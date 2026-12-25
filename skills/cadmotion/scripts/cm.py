@@ -1,0 +1,181 @@
+"""CadMotion command line. The launcher itself only requires the standard library."""
+
+import argparse
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REQUIREMENTS = HERE / "requirements.txt"
+VERSION = REQUIREMENTS.read_text(encoding="utf-8").splitlines()[0].split("==")[1]
+CACHE = Path(
+    os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+)
+ENV = (
+    Path(os.environ.get("CADMOTION_ENV") or CACHE / "CadMotion" / ("build123d-" + VERSION))
+    .expanduser()
+    .absolute()
+)
+PYTHON = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+MARKER = ENV / ".cadmotion-env"
+EXAMPLES = HERE / "examples"
+
+
+def diagnose():
+    if not PYTHON.is_file() or not (ENV / "pyvenv.cfg").is_file():
+        print(
+            f'CadMotion environment missing at {ENV}. Run python "{HERE / "cm.py"}" setup.',
+            file=sys.stderr,
+        )
+        return 2
+    return subprocess.call([str(PYTHON), "-I", "-B", str(HERE / "cm.py"), "_probe"])
+
+
+def probe():
+    from importlib.metadata import version
+
+    import build123d as b
+    import numpy as np
+    from nanocct.gp import gp_Trsf
+
+    solid = b.Box(2, 3, 4).moved(b.Location(gp_Trsf()))
+    ok = (
+        version("build123d") == VERSION
+        and np.__version__.split(".")[0] == "2"
+        and solid.is_valid
+        and abs(solid.volume - 24) < 1e-6
+    )
+    print(
+        json.dumps(
+            dict(
+                ok=bool(ok),
+                python=sys.version.split()[0],
+                executable=sys.executable,
+                build123d=version("build123d"),
+                numpy=np.__version__,
+                tkinter=importlib.util.find_spec("tkinter") is not None,
+            ),
+            ensure_ascii=False,
+        )
+    )
+    return 0 if ok else 2
+
+
+def setup(use_pip):
+    if not (3, 12) <= sys.version_info[:2] <= (3, 14):
+        raise ValueError("Use CPython 3.12 to 3.14 to create the CAD environment.")
+    if ENV.exists() and not MARKER.is_file() and any(ENV.iterdir()):
+        raise ValueError(
+            "Refusing to modify a non-CadMotion directory. Set CADMOTION_ENV to a new folder."
+        )
+    ENV.mkdir(parents=True, exist_ok=True)
+    MARKER.touch()
+    uv = None if use_pip else shutil.which("uv")
+    if not PYTHON.is_file():
+        if uv:
+            subprocess.run(
+                [uv, "venv", "--allow-existing", "--python", sys.executable, str(ENV)], check=True
+            )
+        else:
+            subprocess.run([sys.executable, "-I", "-m", "venv", str(ENV)], check=True)
+    if not (ENV / "pyvenv.cfg").is_file():
+        raise ValueError("Incomplete virtual environment. Choose a fresh CADMOTION_ENV directory.")
+    if uv:
+        install = [uv, "pip", "install", "--python", str(PYTHON)]
+    else:
+        subprocess.run([str(PYTHON), "-I", "-m", "ensurepip", "--upgrade"], check=True)
+        install = [str(PYTHON), "-I", "-m", "pip", "install"]
+    subprocess.run([*install, "-r", str(REQUIREMENTS)], check=True)
+    return diagnose()
+
+
+def parser():
+    cli = argparse.ArgumentParser(
+        description="CadMotion · parametric CAD in mm. Only run trusted Python models."
+    )
+    commands = cli.add_subparsers(dest="command", required=True)
+    boot = commands.add_parser("setup", help="Prepare an isolated CAD environment")
+    boot.add_argument(
+        "--pip", action="store_true", help="Use venv and pip even when uv is available"
+    )
+    commands.add_parser("doctor", help="Verify the interpreter, dependencies and a solid")
+    new = commands.add_parser("new", help="Copy a starter without overwriting a file")
+    new.add_argument("template", choices=sorted(p.stem for p in EXAMPLES.glob("*.py")))
+    new.add_argument("target", type=Path)
+    view = commands.add_parser("preview", help="Launch a loopback-only WebGL viewer")
+    view.add_argument("model", nargs="?", type=Path, default=EXAMPLES / "carriage.py")
+    view.add_argument("--port", type=int, default=0)
+    view.add_argument("--no-open", action="store_true")
+    for cmd, help_text in [
+        ("check", "Inspect geometry and sample the motion timeline"),
+        ("export", "Export a STEP assembly or one solid part as STL"),
+    ]:
+        sub = commands.add_parser(cmd, help=help_text)
+        sub.add_argument("model", type=Path)
+        sub.add_argument("--set", dest="params", action="append", default=[], metavar="LABEL=VALUE")
+        sub.add_argument(
+            "--at",
+            type=float,
+            help="Normalized timeline position in [0,1], default is timeline start",
+        )
+        if cmd == "check":
+            sub.add_argument(
+                "--samples", type=int, help="2..4097 evenly spaced frames plus markers"
+            )
+            sub.add_argument("--distance", nargs=2, metavar=("PART_A", "PART_B"))
+            sub.add_argument("--report", type=Path, help="Save the JSON report to a new file")
+        else:
+            sub.add_argument("target", type=Path)
+            sub.add_argument("--part", help="Exact part name")
+    return cli
+
+
+def main():
+    if sys.argv[1:] == ["_probe"]:
+        return probe()
+    args = parser().parse_args()
+    if args.command == "setup":
+        return setup(args.pip)
+    if args.command == "doctor":
+        return diagnose()
+    if args.command == "new":
+        if args.target.suffix.lower() != ".py":
+            raise ValueError("The new model must have a .py extension")
+        args.target.parent.mkdir(parents=True, exist_ok=True)
+        with args.target.open("xb") as out:
+            out.write((EXAMPLES / (args.template + ".py")).read_bytes())
+        print(args.target.resolve())
+        return 0
+    model = args.model.resolve()
+    if not model.is_file() or model.suffix.lower() not in (".py", ".step", ".stp", ".stl"):
+        raise ValueError(f"Expected a trusted .py, .step, .stp or .stl file: {model}")
+    if not PYTHON.is_file() or not (ENV / "pyvenv.cfg").is_file():
+        return diagnose()
+    if args.command == "preview":
+        if not 0 <= args.port <= 65535:
+            raise ValueError("Port must be between 0 and 65535")
+        cmd = [str(HERE / "run.py"), str(model), "--port", str(args.port)]
+        if args.no_open:
+            cmd.append("--no-open")
+    else:
+        cmd = [str(HERE / "batch.py"), *sys.argv[1:]]
+    # Replace the Unix process so Ctrl+C and shutdown go straight to the viewer.
+    child = [str(PYTHON), "-B", "-E", "-s", "-X", "utf8", *cmd]
+    if os.name != "nt":
+        os.execv(child[0], child)
+    return subprocess.call(child)
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"CadMotion: {exc}")
+    except KeyboardInterrupt:
+        sys.exit(130)

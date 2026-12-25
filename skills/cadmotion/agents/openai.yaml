@@ -1,0 +1,4 @@
+interface:
+  display_name: "CadMotion"
+  short_description: "用 build123d 参数化建模，预览装配运动，检查干涉并导出 STEP 和 STL"
+  default_prompt: "用 $cadmotion 设计一套行程 40 mm 的直线滑台，预览往复运动，检查全行程采样点的干涉并导出 STEP。"

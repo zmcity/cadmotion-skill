@@ -1,0 +1,206 @@
+"""CadMotion · small, dependency-free declarations for a build123d preview."""
+
+import math
+
+_state = None
+
+
+def _begin(values):
+    global _state
+    _state = dict(
+        values=values,
+        parts=[],
+        tracks=[],
+        params=[],
+        markers=[],
+        duration=6.0,
+        start=0.0,
+        title="",
+        section=None,
+        samples=161,
+    )
+
+
+def _vec(v):
+    x, y, z = map(float, v)
+    if not all(math.isfinite(k) for k in (x, y, z)):
+        raise ValueError("Coordinates must be finite")
+    return [x, y, z]
+
+
+def pose(xyz=(0, 0, 0), angle=0, scale=(1, 1, 1)):
+    """Millimetres and degrees. Scale acts about the part pivot before rotation."""
+    return _vec(xyz) + [float(angle)] + _vec(scale)
+
+
+def timeline(title="", *, duration=6, markers=(), start=0, section=None, samples=161):
+    """Times in markers, start and callbacks are fractions in [0,1]."""
+    if _state is None:
+        return
+    m = sorted((float(t), str(label)) for t, label in markers)
+    if not (
+        0 < duration <= 86400
+        and 0 <= start <= 1
+        and 2 <= samples <= 4097
+        and all(0 <= t <= 1 for t, _ in m)
+    ):
+        raise ValueError("Invalid timeline duration, samples, start or marker")
+    if section is not None and (section[0] not in ("X", "Y", "Z") or not 0 <= section[1] <= 1):
+        raise ValueError("section must be ('X'|'Y'|'Z', fraction)")
+    _state.update(
+        title=str(title),
+        duration=float(duration),
+        markers=m,
+        start=start,
+        section=section,
+        samples=int(samples),
+    )
+
+
+def slider(label, default, low, high, step=1, unit="mm"):
+    """Expose a design parameter. Changing it re-evaluates this script."""
+    if _state is None:
+        return default
+    if (
+        not all(math.isfinite(v) for v in (low, high, default, step))
+        or low >= high
+        or step <= 0
+        or not low <= default <= high
+    ):
+        raise ValueError("Invalid range for " + label)
+    if any(s["label"] == label for s in _state["params"]):
+        raise ValueError("Repeated slider " + label)
+    value = min(high, max(low, float(_state["values"].get(label, default))))
+    if all(isinstance(x, int) for x in (low, high, default, step)):
+        value = int(round(value))
+    _state["params"].append(
+        dict(label=label, default=default, low=low, high=high, step=step, value=value, unit=unit)
+    )
+    return value
+
+
+def readout(label, func, unit="mm", digits=2):
+    """Display an animated value, computed from the same driver as the mechanism."""
+    if _state is not None:
+        _state["tracks"].append((str(label), func, str(unit), int(digits)))
+
+
+def show(
+    shape,
+    *others,
+    name=None,
+    group="",
+    color=None,
+    motion=None,
+    pivot=(0, 0, 0),
+    axis=(0, 0, 1),
+    parent=None,
+    explode=None,
+    check=True,
+):
+    """Show one or more solids, sketches, wires or assemblies. Geometry starts in world coordinates.
+    motion(t) returns pose(...). Parent names refer to parts shown earlier in the same file.
+    """
+    if _state is None:
+        return shape
+    ax = _vec(axis)
+    if sum(n * n for n in ax) < 1e-16:
+        raise ValueError("Invalid joint axis")
+    for obj in (shape, *others):
+        _state["parts"].append(
+            dict(
+                obj=obj,
+                name=name,
+                group=str(group),
+                color=color,
+                motion=motion,
+                pivot=_vec(pivot),
+                axis=ax,
+                parent=parent,
+                explode=None if explode is None else _vec(explode),
+                check=bool(check),
+            )
+        )
+    return shape
+
+
+show_object = show
+
+
+def slide(direction, travel):
+    """Prismatic motion. travel may be a distance or a function of t."""
+    unit = _vec(direction)
+    length = math.sqrt(sum(v * v for v in unit))
+    if length == 0:
+        raise ValueError("Zero direction")
+
+    def at(t):
+        d = travel(t) if callable(travel) else t * travel
+        return pose([v * d / length for v in unit])
+
+    return at
+
+
+def turn(degrees):
+    """Revolute motion, about the axis and pivot passed to show()."""
+    return lambda t: pose(angle=degrees(t) if callable(degrees) else t * degrees)
+
+
+def sequence(steps):
+    """Define independent removal stages. The viewer reverses them for assembly."""
+    if _state is None:
+        return
+    stages = []
+    for step in steps:
+        duration = float(step["duration"])
+        if not 0 < duration <= 60 or not step["actions"]:
+            raise ValueError("A stage needs actions and a duration in (0, 60] seconds")
+        actions = []
+        for raw in step["actions"]:
+            a = dict(raw)
+            if not isinstance(a["i"], int) or a["i"] < 0:
+                raise ValueError("Expected a zero-based part index")
+            if "v" in a:
+                a["v"] = _vec(a["v"])
+            if "path" in a or "spin" in a:
+                a["axis"] = _vec(a["axis"])
+                a["pivot"] = _vec(a["pivot"])
+                if not any(a["axis"]):
+                    raise ValueError("Invalid stage rotation axis")
+            if "path" in a:
+                if len(a["path"]) < 2 or any(len(p) != 4 for p in a["path"]):
+                    raise ValueError("Provide at least two path samples of x, y, z, angle")
+                a["path"] = [list(map(float, p)) for p in a["path"]]
+            if "spin" in a:
+                a["spin"] = float(a["spin"])
+                a["pitch"] = float(a["pitch"])
+                if "v" not in a or a["pitch"] <= 0:
+                    raise ValueError("Screw motion needs translation and positive pitch")
+            actions.append(a)
+        stages.append(
+            dict(
+                title=str(step["title"]), back=str(step["back"]), duration=duration, actions=actions
+            )
+        )
+    _state["stages"] = stages
+
+
+# Opt-in cache for pure build123d shape constructors in local modules.
+# The file digest invalidates all entries when a dimension or helper changes.
+_cache = {}
+
+
+def cached(factory, *args):
+    """Memoize a pure factory returning a shape. Treat the returned body as immutable."""
+    import hashlib
+    from pathlib import Path
+
+    code = factory.__code__
+    path = Path(code.co_filename)
+    fingerprint = hashlib.sha256(path.read_bytes()).digest()
+    key = (str(path), fingerprint, factory.__qualname__, args)
+    if key not in _cache:
+        if len(_cache) >= 48:
+            _cache.pop(next(iter(_cache)))
+        _cache[key] = [factory(*args), None]
+    return _cache[key][0]
