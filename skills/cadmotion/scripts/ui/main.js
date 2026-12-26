@@ -898,7 +898,8 @@ function renderTree() {
     filter = $("search").value.toLowerCase().trim();
   for (const p of parts) {
     p.row = null;
-    if (![p.group, p.name, p.region, p.color_code].join(" ").toLowerCase().includes(filter)) continue;
+    if (![p.group, p.name, p.region, p.color_code, p.color_hex].join(" ").toLowerCase().includes(filter))
+      continue;
     if (!groups.has(p.group)) groups.set(p.group, []);
     groups.get(p.group).push(p);
   }
@@ -923,7 +924,14 @@ function renderTree() {
       let svg = item.firstElementChild;
       svg.style.color = p.color;
       svg.style.fill = p.color + "32";
-      item.append(el("span", "", label));
+      const caption = el("span", "", label);
+      if (p.color_hex) {
+        const swatch = el("small", "hexHint", p.color_hex);
+        swatch.style.setProperty("--sample", p.color_hex);
+        caption.append(swatch);
+        item.title += " · " + p.color_hex;
+      }
+      item.append(caption);
       item.onclick = (e) => select(p.i, e.ctrlKey || e.metaKey || e.shiftKey);
       item.ondblclick = () => {
         selection = new Set([p.i]);

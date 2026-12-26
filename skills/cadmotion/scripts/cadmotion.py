@@ -1,6 +1,7 @@
 """CadMotion · small, dependency-free declarations for a build123d preview."""
 
 import math
+import re
 
 _state = None
 
@@ -11,6 +12,7 @@ def _begin(values):
         values=values,
         parts=[],
         color_codes={},
+        color_hexes={},
         tracks=[],
         params=[],
         markers=[],
@@ -94,6 +96,7 @@ def show(
     color=None,
     region=None,
     color_code=None,
+    color_hex=None,
     motion=None,
     pivot=(0, 0, 0),
     axis=(0, 0, 1),
@@ -105,6 +108,7 @@ def show(
     motion(t) returns pose(...). Parent names refer to parts shown earlier in the same file.
     region names an independently paintable area of a single toy, never a filament slot.
     color_code is an optional text hint for that region, e.g. "10603 青色".
+    color_hex is a separate #RRGGBB label. Neither hint changes the display material.
     """
     if _state is None:
         return shape
@@ -126,6 +130,14 @@ def show(
         code = color_code.strip()
         if _state["color_codes"].setdefault(region, code) != code:
             raise ValueError(f"Conflicting color codes for region {region}")
+    if color_hex is not None:
+        if region is None:
+            raise ValueError("color_hex requires a paint region")
+        if not isinstance(color_hex, str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", color_hex):
+            raise ValueError("Use #RRGGBB for color_hex")
+        value = color_hex.upper()
+        if _state["color_hexes"].setdefault(region, value) != value:
+            raise ValueError(f"Conflicting color_hex values for region {region}")
     ax = _vec(axis)
     if sum(n * n for n in ax) < 1e-16:
         raise ValueError("Invalid joint axis")

@@ -316,6 +316,23 @@ input::placeholder {
 .part span {
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: left;
+}
+.part .hexHint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  color: var(--sub);
+  font: 12px/1.25 Consolas, monospace;
+}
+.part .hexHint::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--sample);
+  box-shadow: inset 0 0 0 1px #0002;
 }
 .node .icon {
   opacity: 0.55;

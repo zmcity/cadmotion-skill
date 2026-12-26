@@ -237,6 +237,7 @@ def build_scene(path, params):
                     name=name,
                     region=item["region"],
                     color_code=state["color_codes"].get(item["region"]),
+                    color_hex=state["color_hexes"].get(item["region"]),
                     group=item["group"] or "模型",
                     color=color(item["color"], i),
                     kind=kind,

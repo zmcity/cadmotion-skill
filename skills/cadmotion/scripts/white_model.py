@@ -151,8 +151,11 @@ def write_white(target, objects, parts, transforms):
         )
     regions = _partition(md, shapes, whole) if extension == ".3mf" else {}
     # Label only after partitioning. Shared color codes never combine distinct regions.
-    codes = {p["region"]: p["color_code"] for p in parts if p.get("color_code")}
-    labels = {name: f"{codes[name]} · {name}" if name in codes else name for name in regions}
+    hints = {
+        p["region"]: " ".join(filter(None, (p.get("color_code"), p.get("color_hex"))))
+        for p in parts
+    }
+    labels = {name: f"{hints[name]} · {name}" if hints.get(name) else name for name in regions}
     if len(set(labels.values())) != len(labels):
         raise ValueError("Duplicate region labels after adding color codes")
     data = _three_mf(regions, target.stem, labels) if regions else _stl(whole)

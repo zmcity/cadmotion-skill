@@ -97,6 +97,39 @@ show(Pos(-5,0,0)*Box(4,2,2),name="b",region="帽沿")"""
             self.assertTrue(all(m.get("key") == "name" for m in tree.iter("metadata")))
         self.assertEqual(self.render(source, ".stl")[0], self.render(tagged, ".stl")[0])
 
+    def test_hex_labels_are_optional_and_material_free(self):
+        code = """show(Box(10,10,10),region="头发",color_code="10603 青色")
+show(Pos(5,0,0)*Box(4,2,2),region="头发",color_hex="#0086d6")
+show(Pos(-5,0,0)*Box(4,2,2),region="帽沿",color_hex="#aabBcC")"""
+        raw, result = self.render(code)
+        expected = ["10603 青色 #0086D6 · 头发", "#AABBCC · 帽沿"]
+        self.assertEqual(list(result["region_labels"].values()), expected)
+        self.assertEqual(result["regions"], ["头发", "帽沿"])
+        with ZipFile(io.BytesIO(raw)) as z:
+            model = ET.fromstring(z.read("3D/3dmodel.model"))
+            tree = ET.fromstring(z.read("Metadata/model_settings.config"))
+            objs = model.findall("{*}resources/{*}object")[:-1]
+            self.assertEqual([o.get("name") for o in objs], expected)
+            self.assertFalse(model.findall(".//{*}basematerials"))
+            self.assertEqual(
+                [m.get("value") for m in tree.findall("object/part/metadata")], expected
+            )
+            self.assertTrue(all(m.get("key") == "name" for m in tree.iter("metadata")))
+        args = cm.parser().parse_args(["check", str(self.path)])
+        _, info, _, _ = batch.load(args)
+        self.assertEqual([m["color_hex"] for m in info["parts"]], ["#0086D6", "#0086D6", "#AABBCC"])
+        self.assertEqual({m["color"].upper() for m in info["parts"]}, {"#F4F3EF"})
+
+    def test_hex_validation(self):
+        for value in ["#abc", "#000000ff", "#AABBZZ", "aabbcc", 123]:
+            with self.assertRaisesRegex(ValueError, "color_hex"):
+                self.render(f'show(Box(2,2,2),region="头发",color_hex={value!r})')
+        with self.assertRaisesRegex(ValueError, "color_hex"):
+            self.render('show(Box(2,2,2),color_hex="#ff0000")')
+        with self.assertRaisesRegex(ValueError, "Conflicting color_hex"):
+            self.render("""show(Box(2,2,2),region="帽沿",color_hex="#000000")
+show(Box(2,2,2),region="帽沿",color_hex="#ffffff")""")
+
     def test_invalid_region_codes(self):
         with self.assertRaisesRegex(ValueError, "Conflicting"):
             self.render("""show(Box(10,10,10),region="衣服",color_code="A")
