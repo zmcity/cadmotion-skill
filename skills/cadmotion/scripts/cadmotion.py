@@ -91,6 +91,7 @@ def show(
     name=None,
     group="",
     color=None,
+    region=None,
     motion=None,
     pivot=(0, 0, 0),
     axis=(0, 0, 1),
@@ -100,9 +101,16 @@ def show(
 ):
     """Show one or more solids, sketches, wires or assemblies. Geometry starts in world coordinates.
     motion(t) returns pose(...). Parent names refer to parts shown earlier in the same file.
+    region names an independently paintable area of a single toy, never a filament slot.
     """
     if _state is None:
         return shape
+    if region is not None:
+        if not isinstance(region, str) or not region.strip():
+            raise ValueError("Specify a nonempty paint region name")
+        region = region.strip()
+        if color is None:
+            color = "#F4F3EF"
     ax = _vec(axis)
     if sum(n * n for n in ax) < 1e-16:
         raise ValueError("Invalid joint axis")
@@ -111,6 +119,7 @@ def show(
             dict(
                 obj=obj,
                 name=name,
+                region=region,
                 group=str(group),
                 color=color,
                 motion=motion,

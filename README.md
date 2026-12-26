@@ -1,6 +1,14 @@
 # CadMotion for Codex
 
-用一句话描述机械零件或机构，让 Codex 生成可编辑的 build123d 模型。保存脚本即可在本机浏览器中预览，调整尺寸、剖切、播放运动、测量间隙和检查干涉。
+CadMotion 是面向 Codex 的实时三维建模辅助技能。描述需求，首版轮廓完成后即可打开预览。继续对话修改模型，每次保存都会在同一个浏览器窗口中更新。
+
+## 按用途选择设计目标
+
+| 设计对象 | CadMotion 的任务 | 交付 |
+| --- | --- | --- |
+| 玩具、手办 | 做好造型、表情和涂色边界。按眼圈、瞳孔、饰品等部位划区，由用户在 Bambu Studio 自行涂色和匹配材料 | 带命名区域的无材料 3MF 白模，或供表面涂色的一体 STL |
+| 机械零件 | 按真实零件保留尺寸、配合与装配关系。用颜色区分功能或体现用户指定的材料 | STEP 装配、逐件 STL 和所需的检查结果 |
+| 可动玩具 | 按真实关节拆分物理件，给每件设计涂色区，复核组装与行程 | 分件白模与运动预览 |
 
 ![直线滑台示例在远端工位的 CadMotion 预览](docs/cadmotion.png)
 
@@ -12,7 +20,9 @@
 
 下一轮对话中试试这个任务。
 
-> 用 $cadmotion 配置环境，创建行程 40 mm 的直线滑台示例。把单侧间隙设为 0.30 mm，打开预览，在往返过程中检查 81 个位置，导出远端 STEP 和单独的滑块 STL。
+> 用 $cadmotion 设计一只猫头鹰手办，先打开实时预览。眼圈、眼珠和高光分别保留涂色区，交付白模，我在 Bambu Studio 中自己选耗材。
+
+> 用 $cadmotion 设计一套行程 40 mm 的滑台，先预览运动。把单侧间隙设为 0.30 mm，检查往返过程并导出远端 STEP。
 
 可安装目录为 [skills/cadmotion](skills/cadmotion)。需要复现特定版本时，将安装链接中的 `main` 换成提交号。若本机已有同名技能，先检查有无本地改动并保留备份，再安装更新。
 
@@ -25,14 +35,20 @@
 ```powershell
 $root = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
 $cm = Join-Path $root 'skills/cadmotion/scripts/cm.py'
-python -B $cm setup
+python -B $cm setup --white
 python -B $cm doctor
-python -B $cm new carriage slide.py
-python -B $cm check slide.py --samples 81 --distance 滑块 前导轨 --report fit.json
-python -B $cm export slide.py assembly.step --at 0.5
-python -B $cm export slide.py slider.stl --part 滑块
-python -B $cm preview slide.py
+python -B $cm new owl toy.py
+python -B $cm preview toy.py
 ```
+
+另开终端，设置同样的 `$cm` 路径并进入同一项目目录。导出需要的格式。
+
+```powershell
+python -B $cm white toy.py toy.3mf
+python -B $cm white toy.py toy.stl
+```
+
+`white` 按造型语义组织区域，输出时忽略预览色。3MF 保留一个对象及其命名部位，不含打印机、耗材或 AMS 配置。STL 将各造型体融合成连续外壳。详见[玩具白模指南](skills/cadmotion/references/paintable.md)。仅做机械建模时使用 `setup` 即可。
 
 直接从仓库运行时，将 `$cm` 设为仓库下 `skills/cadmotion/scripts/cm.py` 的绝对路径。macOS 或 Linux 可使用以下命令。
 
@@ -40,12 +56,19 @@ python -B $cm preview slide.py
 cm="${CODEX_HOME:-$HOME/.codex}/skills/cadmotion/scripts/cm.py"
 python3 -B "$cm" setup
 python3 -B "$cm" new start plate.py
-python3 -B "$cm" check plate.py --set '孔径=12'
 python3 -B "$cm" preview plate.py
+```
+
+调整安装板以后，在另一个终端用相同的 `cm` 路径核对设计并导出机械件。
+
+```bash
+python3 -B "$cm" check plate.py --set '孔径=12'
+python3 -B "$cm" export plate.py plate.step --set '孔径=12'
 ```
 
 | 模板 | 对应场景 | 关键操作 |
 | --- | --- | --- |
+| [owl](skills/cadmotion/scripts/examples/owl.py) | 玩具白模 | 调整眼距，导出九个命名涂色区或连续外壳 |
 | [start](skills/cadmotion/scripts/examples/start.py) | 参数化安装板 | 调宽度和孔径，导出单件 |
 | [carriage](skills/cadmotion/scripts/examples/carriage.py) | 往复滑台 | 移动到远端、拆解、反向装配，复核两件的间隙 |
 | [crank](skills/cadmotion/scripts/examples/crank.py) | 曲柄滑块 | 改曲柄半径和连杆中心距，查看运动读数 |
@@ -59,6 +82,8 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 详见[环境与预览](skills/cadmotion/references/environment.md)、[建模与装配](skills/cadmotion/references/modeling.md)和[验证与交付](skills/cadmotion/references/validation.md)。
 
 ## 开发验证
+
+配置 `setup --white` 后，使用同一 CAD 解释器运行 `python -B tests/white.py`，检查区域命名、体积、整体外壳和工程零件保护。
 
 用 `doctor` 返回的 `executable` 作为解释器，从仓库根目录依次运行 `python -B tests/geometry.py`、`python -B tests/motion.py` 和 `python -B tests/watch.py`。覆盖几何识别、STEP 与 STL 回读、参数变化、运动插值、碰撞、错误恢复和文件监听。当前实测平台为 Windows x64、CPython 3.14、build123d 0.15.0 与 Edge。
 

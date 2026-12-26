@@ -16,6 +16,8 @@ if ($LASTEXITCODE -ne 0) { python -B $cm setup }
 - `doctor` 会构建已知体积的实体，返回 Python 路径、build123d 与 NumPy 版本、Tk 支持状态。`ok` 为真即可批处理。添加项目专用依赖时可从 `doctor` 的 `executable` 获取解释器路径，给有额外依赖的项目指定独立的 `CADMOTION_ENV`。
 - 遇到找不到可安装的 wheel，核对解释器架构、版本和包源。切换 Python 大版本或移动目录后，换新环境路径再执行 `setup`。网络超时可检查代理及可用包源后重试。
 
+玩具白模使用独立的可选依赖。`doctor` 返回的 `white_ready` 为 false 或缺失时，运行 `python -B $cm setup --white`，只在本技能专用环境添加 manifold3d。纯机械建模、预览和原有导出命令继续使用基础环境。
+
 ## 打开与关闭
 
 `python -B <cm.py> preview model.py` 会打印随机端口的回环地址并打开浏览器。给用户交互预览时保留服务，提供打印出的本机链接。自动测试或远程终端用 `--no-open`。仅需批处理时直接运行 `check` 和 `export`。可选 `--port 8765` 固定端口，端口冲突时去掉此选项。

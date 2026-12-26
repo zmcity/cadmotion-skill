@@ -898,7 +898,7 @@ function renderTree() {
     filter = $("search").value.toLowerCase().trim();
   for (const p of parts) {
     p.row = null;
-    if (!(p.group + p.name).toLowerCase().includes(filter)) continue;
+    if (!(p.group + p.name + (p.region || "")).toLowerCase().includes(filter)) continue;
     if (!groups.has(p.group)) groups.set(p.group, []);
     groups.get(p.group).push(p);
   }
@@ -917,7 +917,7 @@ function renderTree() {
       let row = el("div", "node"),
         item = el("button", "part");
       row.dataset.id = p.i;
-      item.title = p.name;
+      item.title = p.region ? p.name + " · 涂色区「" + p.region + "」" : p.name;
       item.innerHTML = icon(p.kind === "line" ? "code" : "cube", 16);
       let svg = item.firstElementChild;
       svg.style.color = p.color;

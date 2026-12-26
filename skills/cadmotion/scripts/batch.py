@@ -191,6 +191,19 @@ def export(args, objs, info, params, t):
 
 def main():
     args = cm.parser().parse_args()
+    if args.command == "white":
+        from white_model import write_white
+
+        objs, info, params, t = load(args)
+        data, report = write_white(args.target, objs, info["parts"], matrices(info, t))
+        save(args.target, data)
+        print(
+            json.dumps(
+                dict(file=str(args.target.resolve()), parameters=params, t=t, **report),
+                ensure_ascii=False,
+            )
+        )
+        return 0
     if args.command not in ("check", "export"):
         raise ValueError("Use cm.py for this command")
     return (check if args.command == "check" else export)(args, *load(args))

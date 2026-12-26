@@ -21,7 +21,7 @@ from engine import worker
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"
 UI = HERE / "ui"
-DEMOS = {n: EXAMPLES / (n + ".py") for n in ("carriage", "crank", "start")}
+DEMOS = {n: EXAMPLES / (n + ".py") for n in ("carriage", "crank", "start", "owl")}
 EXTS = {".py", ".step", ".stp", ".stl"}
 
 

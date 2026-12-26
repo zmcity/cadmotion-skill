@@ -235,6 +235,7 @@ def build_scene(path, params):
             meta.append(
                 dict(
                     name=name,
+                    region=item["region"],
                     group=item["group"] or "模型",
                     color=color(item["color"], i),
                     kind=kind,

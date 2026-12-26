@@ -23,6 +23,7 @@ ENV = (
 PYTHON = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 MARKER = ENV / ".cadmotion-env"
 EXAMPLES = HERE / "examples"
+WHITE_DEP = "manifold3d==4.0.0"
 
 
 def diagnose():
@@ -58,6 +59,7 @@ def probe():
                 build123d=version("build123d"),
                 numpy=np.__version__,
                 tkinter=importlib.util.find_spec("tkinter") is not None,
+                white_ready=importlib.util.find_spec("manifold3d") is not None,
             ),
             ensure_ascii=False,
         )
@@ -65,7 +67,7 @@ def probe():
     return 0 if ok else 2
 
 
-def setup(use_pip):
+def setup(use_pip, white=False):
     if not (3, 12) <= sys.version_info[:2] <= (3, 14):
         raise ValueError("Use CPython 3.12 to 3.14 to create the CAD environment.")
     if ENV.exists() and not MARKER.is_file() and any(ENV.iterdir()):
@@ -89,7 +91,8 @@ def setup(use_pip):
     else:
         subprocess.run([str(PYTHON), "-I", "-m", "ensurepip", "--upgrade"], check=True)
         install = [str(PYTHON), "-I", "-m", "pip", "install"]
-    subprocess.run([*install, "-r", str(REQUIREMENTS)], check=True)
+    extra = [WHITE_DEP] if white else []
+    subprocess.run([*install, "-r", str(REQUIREMENTS), *extra], check=True)
     return diagnose()
 
 
@@ -99,6 +102,7 @@ def parser():
     )
     commands = cli.add_subparsers(dest="command", required=True)
     boot = commands.add_parser("setup", help="Prepare an isolated CAD environment")
+    boot.add_argument("--white", action="store_true", help="Also enable paintable toy exports")
     boot.add_argument(
         "--pip", action="store_true", help="Use venv and pip even when uv is available"
     )
@@ -113,6 +117,7 @@ def parser():
     for cmd, help_text in [
         ("check", "Inspect geometry and sample the motion timeline"),
         ("export", "Export a STEP assembly or one solid part as STL"),
+        ("white", "Export one unpainted toy as a region-based 3MF or unified STL"),
     ]:
         sub = commands.add_parser(cmd, help=help_text)
         sub.add_argument("model", type=Path)
@@ -130,7 +135,8 @@ def parser():
             sub.add_argument("--report", type=Path, help="Save the JSON report to a new file")
         else:
             sub.add_argument("target", type=Path)
-            sub.add_argument("--part", help="Exact part name")
+            if cmd == "export":
+                sub.add_argument("--part", help="Exact part name")
     return cli
 
 
@@ -139,7 +145,7 @@ def main():
         return probe()
     args = parser().parse_args()
     if args.command == "setup":
-        return setup(args.pip)
+        return setup(args.pip, args.white)
     if args.command == "doctor":
         return diagnose()
     if args.command == "new":
