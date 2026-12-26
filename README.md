@@ -50,6 +50,8 @@ python -B $cm white toy.py toy.stl
 
 `white` 按造型语义组织区域，输出时忽略预览色。3MF 保留一个对象及其命名部位，不含打印机、耗材或 AMS 配置。STL 将各造型体融合成连续外壳。详见[玩具白模指南](skills/cadmotion/references/paintable.md)。仅做机械建模时使用 `setup` 即可。
 
+需要对照色卡时，可写 `show(hair, name="刘海", region="头发", color_code="10603 青色")`。Bambu Studio 对象树中会显示 `10603 青色 · 头发`。色号可在 CadMotion 模型树中搜索，同色部件仍可独立选料。
+
 直接从仓库运行时，将 `$cm` 设为仓库下 `skills/cadmotion/scripts/cm.py` 的绝对路径。macOS 或 Linux 可使用以下命令。
 
 ```bash

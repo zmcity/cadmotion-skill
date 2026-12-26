@@ -71,7 +71,7 @@ def _partition(md, shapes, whole):
     return regions
 
 
-def _three_mf(regions, title):
+def _three_mf(regions, title, labels):
     model = ET.Element("model", unit="millimeter", xmlns=CORE)
     resources = ET.SubElement(model, "resources")
     top = str(len(regions) + 1)
@@ -82,9 +82,9 @@ def _three_mf(regions, title):
     ET.SubElement(group, "metadata", key="name", value=title)
     for i, (name, body) in enumerate(regions.items(), 1):
         part = ET.SubElement(group, "part", id=str(i), subtype="normal_part")
-        ET.SubElement(part, "metadata", key="name", value=name)
+        ET.SubElement(part, "metadata", key="name", value=labels[name])
         data = body.to_mesh64()
-        obj = ET.SubElement(resources, "object", id=str(i), name=name, type="model")
+        obj = ET.SubElement(resources, "object", id=str(i), name=labels[name], type="model")
         mesh = ET.SubElement(obj, "mesh")
         points = ET.SubElement(mesh, "vertices")
         for x, y, z in data.vert_properties[:, :3]:
@@ -150,10 +150,16 @@ def write_white(target, objects, parts, transforms):
             "A white model must be one connected body. Join floating details or export moving parts separately."
         )
     regions = _partition(md, shapes, whole) if extension == ".3mf" else {}
-    data = _three_mf(regions, target.stem) if regions else _stl(whole)
+    # Label only after partitioning. Shared color codes never combine distinct regions.
+    codes = {p["region"]: p["color_code"] for p in parts if p.get("color_code")}
+    labels = {name: f"{codes[name]} · {name}" if name in codes else name for name in regions}
+    if len(set(labels.values())) != len(labels):
+        raise ValueError("Duplicate region labels after adding color codes")
+    data = _three_mf(regions, target.stem, labels) if regions else _stl(whole)
     bounds = np.array(whole.bounding_box()).reshape(2, 3)
     return data, dict(
         regions=list(regions),
+        region_labels=labels,
         size_mm=(bounds[1] - bounds[0]).tolist(),
         volume_mm3=whole.volume(),
         connected_bodies=1,

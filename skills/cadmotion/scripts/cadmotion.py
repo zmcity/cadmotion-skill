@@ -10,6 +10,7 @@ def _begin(values):
     _state = dict(
         values=values,
         parts=[],
+        color_codes={},
         tracks=[],
         params=[],
         markers=[],
@@ -92,6 +93,7 @@ def show(
     group="",
     color=None,
     region=None,
+    color_code=None,
     motion=None,
     pivot=(0, 0, 0),
     axis=(0, 0, 1),
@@ -102,6 +104,7 @@ def show(
     """Show one or more solids, sketches, wires or assemblies. Geometry starts in world coordinates.
     motion(t) returns pose(...). Parent names refer to parts shown earlier in the same file.
     region names an independently paintable area of a single toy, never a filament slot.
+    color_code is an optional text hint for that region, e.g. "10603 青色".
     """
     if _state is None:
         return shape
@@ -111,6 +114,18 @@ def show(
         region = region.strip()
         if color is None:
             color = "#F4F3EF"
+    if color_code is not None:
+        if region is None:
+            raise ValueError("color_code requires a paint region")
+        if (
+            not isinstance(color_code, str)
+            or not color_code.strip()
+            or not color_code.isprintable()
+        ):
+            raise ValueError("Use a nonempty, single-line color_code string")
+        code = color_code.strip()
+        if _state["color_codes"].setdefault(region, code) != code:
+            raise ValueError(f"Conflicting color codes for region {region}")
     ax = _vec(axis)
     if sum(n * n for n in ax) < 1e-16:
         raise ValueError("Invalid joint axis")

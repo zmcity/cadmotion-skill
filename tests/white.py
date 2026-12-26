@@ -70,6 +70,45 @@ show(Pos(-5,0,0)*Box(4,2,2), name="B",region="耳朵 & 饰品",color="#2244FF")"
                 volumes.append(float(np.sum(a * np.cross(b, c)) / 6))
             np.testing.assert_allclose(volumes, [984, 32])
 
+    def test_color_codes_only_change_labels(self):
+        source = """show(Box(10,10,10),name="body",region="衣服")
+show(Pos(5,0,0)*Box(4,2,2),name="a",region="帽沿")
+show(Pos(-5,0,0)*Box(4,2,2),name="b",region="帽沿")"""
+        plain, before = self.render(source)
+        tagged = source.replace('region="衣服"', 'region="衣服",color_code="001 蓝 & 白"').replace(
+            'name="b"', 'name="b",color_code="001 蓝 & 白"'
+        )
+        data, after = self.render(tagged)
+        self.assertEqual(before["regions"], after["regions"])
+        self.assertEqual(before["volume_mm3"], after["volume_mm3"])
+        labels = ["001 蓝 & 白 · 衣服", "001 蓝 & 白 · 帽沿"]
+        self.assertEqual(list(after["region_labels"].values()), labels)
+        with ZipFile(io.BytesIO(plain)) as a, ZipFile(io.BytesIO(data)) as b:
+            self.assertEqual(a.namelist(), b.namelist())
+            old = ET.fromstring(a.read("3D/3dmodel.model"))
+            new = ET.fromstring(b.read("3D/3dmodel.model"))
+            objects = new.findall("{*}resources/{*}object")[:-1]
+            self.assertEqual([obj.get("name") for obj in objects], labels)
+            for obj, name in zip(objects, before["regions"], strict=True):
+                obj.set("name", name)
+            self.assertEqual(ET.tostring(old), ET.tostring(new))
+            tree = ET.fromstring(b.read("Metadata/model_settings.config"))
+            self.assertEqual([m.get("value") for m in tree.findall("object/part/metadata")], labels)
+            self.assertTrue(all(m.get("key") == "name" for m in tree.iter("metadata")))
+        self.assertEqual(self.render(source, ".stl")[0], self.render(tagged, ".stl")[0])
+
+    def test_invalid_region_codes(self):
+        with self.assertRaisesRegex(ValueError, "Conflicting"):
+            self.render("""show(Box(10,10,10),region="衣服",color_code="A")
+show(Pos(5,0,0)*Box(4,2,2),region="衣服",color_code="B")""")
+        for spec in (
+            'color_code="A"',
+            'region="衣服",color_code=" "',
+            'region="衣服",color_code=123',
+        ):
+            with self.assertRaisesRegex(ValueError, "color_code"):
+                self.render(f"show(Box(1,1,1),{spec})")
+
     def test_single_shell(self):
         data, result = self.render(
             """show(Box(10,10,10),region="头")
