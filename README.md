@@ -12,6 +12,16 @@ CadMotion 是面向 Codex 的实时三维建模辅助技能。描述需求，首
 
 ![直线滑台示例在远端工位的 CadMotion 预览](docs/cadmotion.png)
 
+## 批注与截图
+
+把模型转到想讨论的角度，按 **A** 或点击「批注」。点选零件表面写下意见，拖动文字卡片排版，也可以用画笔圈出细节、用箭头指向修改位置。点击「完成批注」后，锚点跟随零件移动，文字始终水平朝向屏幕。
+
+![直线滑台的批注示例，三条定位文字、一处圈画和一个箭头](docs/review.png)
+
+「截图」直接下载一张包含当前模型画面和所有批注的 PNG。视野外、被隐藏或放不下的批注会列在图片下方。即使暂时关闭了批注显示，导出的图片也会包含这些内容。
+
+自己的模型会在同目录生成 `模型文件名.cadmotion.json`，重新打开时自动恢复。内置示例的批注只在本次服务中保留。详见[批注与截图](skills/cadmotion/references/review.md)。
+
 ## 安装
 
 将下面这句话发给带有 Skill Installer 的 Codex。
@@ -84,6 +94,8 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 详见[环境与预览](skills/cadmotion/references/environment.md)、[建模与装配](skills/cadmotion/references/modeling.md)和[验证与交付](skills/cadmotion/references/validation.md)。
 
 ## 开发验证
+
+`python -B tests/review.py` 检查批注存储和文件隔离。端到端测试额外使用 Edge 和 Python Playwright。用安装了 Playwright 的解释器运行 `python -B tests/review_browser.py <CAD解释器路径>`，可在临时项目中验证画板交互、姿态切换、文件重开和 PNG 下载。
 
 配置 `setup --white` 后，使用同一 CAD 解释器运行 `python -B tests/white.py`，检查区域命名、体积、整体外壳和工程零件保护。
 

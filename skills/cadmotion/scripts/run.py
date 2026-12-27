@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from engine import worker
+from review_store import ReviewStore
 
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"
@@ -82,6 +83,7 @@ class Studio:
         self.ms = 0
         self.active = ""
         self.watch = True
+        self.reviews = ReviewStore(DEMOS.values())
         self.open(path)
 
     def open(self, path):
@@ -233,7 +235,16 @@ class AppHandler(BaseHTTPRequestHandler):
             return self.send_bytes(app.state())
         if url == "/api/mesh" and app.blob:
             return self.send_bytes(app.blob, "application/octet-stream", compressed=True)
-        if url in ["/measure.js", "/main.js", "/style.css", "/three.js", "/mark.svg"]:
+        if url in [
+            "/measure.js",
+            "/main.js",
+            "/review.js",
+            "/review_draw.js",
+            "/review.css",
+            "/style.css",
+            "/three.js",
+            "/mark.svg",
+        ]:
             src = UI / url[1:]
             kind = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}[
                 src.suffix
@@ -251,6 +262,12 @@ class AppHandler(BaseHTTPRequestHandler):
             if not 0 <= n <= 4_000_000:
                 raise ValueError("请求过大")
             data = json.loads(self.rfile.read(n) or b"{}")
+            if cmd == "review":
+                with app.lock:
+                    if data.get("path") != app.active or str(app.path) != app.active:
+                        raise ValueError("设计文件已经切换，请在当前模型上重试")
+                    result = app.reviews.exchange(app.path, data)
+                return self.send_bytes(result)
             if cmd == "example":
                 app.open(DEMOS[data["key"]])
             elif cmd == "open":

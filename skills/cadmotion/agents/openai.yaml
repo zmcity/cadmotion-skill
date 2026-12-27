@@ -1,4 +1,4 @@
 interface:
   display_name: "CadMotion"
-  short_description: "实时预览机械装配与可涂色玩具白模，在 Bambu Studio 自行匹配耗材"
-  default_prompt: "用 $cadmotion 实时建模一只猫头鹰手办，分开眼圈、眼珠和高光，导出供我在 Bambu Studio 自行涂色的白模。"
+  short_description: "实时建模与装配预览，设计可涂色白模，标注零件并导出批注截图"
+  default_prompt: "用 $cadmotion 打开设计文件，预览三维模型并在需要修改的位置添加批注，导出当前视角的 PNG。"

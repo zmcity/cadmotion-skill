@@ -1,7 +1,15 @@
 import * as T from "./three.js";
+import { createReview } from "./review.js";
 const $ = (id) => document.getElementById(id),
   all = (sel) => [...document.querySelectorAll(sel)];
 const paths = {
+  review:
+    "M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9l-6 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M8 9h8M8 13h5",
+  camera:
+    "M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  pen: "M4 16 16 4a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4",
+  arrow: "M4 20 20 4M8 4h12v12",
+  undo: "M4 4v6h6M4 10a8 8 0 1 1 .8 6",
   code: "M8 6 2 12l6 6M16 6l6 6-6 6M14 3l-4 18",
   external: "M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5",
   redo: "M20 4v6h-6M20 10a8 8 0 1 0-.8 6",
@@ -172,6 +180,22 @@ for (const [x, y, z, p, c] of [
 }
 const plane = new T.Plane(),
   ray = new T.Raycaster();
+const review = createReview({
+  api,
+  note,
+  icon,
+  dialog,
+  invalidate,
+  camera,
+  renderer,
+  scene,
+  viewport,
+  hitAt,
+  parts: () => parts,
+  clipped: (point) => clip && plane.distanceToPoint(point) < -1e-6,
+  pause: () => play(false),
+  ready: () => !!meta && !status.busy && !status.error && status.active === activePath,
+});
 function invalidate() {
   if (!raf) raf = requestAnimationFrame(frame);
 }
@@ -194,6 +218,7 @@ function frame(now) {
   if (!meta) return;
   updateAxes();
   renderer.render(scene, camera);
+  review.draw();
 }
 function resize() {
   let w = viewport.clientWidth,
@@ -724,6 +749,7 @@ function newScene(buf, s) {
 
   const keep = activePath === s.active && previous === parts.map((p) => p.name).join("|");
   activePath = s.active;
+  review.bind(activePath, meta.filename);
   rev = s.rev;
   center = worldBox.getCenter(new Vec());
   unit = Math.max(worldBox.getSize(new Vec()).length(), 0.001);
@@ -865,7 +891,7 @@ function seek(t, clear = true) {
   invalidate();
 }
 function play(v) {
-  if (v && (!meta || $("timeline").hidden || stopped)) return;
+  if (v && (review.active || !meta || $("timeline").hidden || stopped)) return;
   playing = v;
   lastTime = performance.now();
   if (v) {
@@ -1270,6 +1296,7 @@ async function send(cmd, data = {}) {
 on("edit", () => send("edit"));
 on("file", () => send("edit"));
 on("open", async () => {
+  if (!review.canLeave()) return;
   $("open").disabled = true;
   await send("open");
   $("open").disabled = false;
@@ -1279,11 +1306,13 @@ on("watch", () => send("watch", { watch: !status.watch }));
 all("[data-example]").forEach(
   (e) =>
     (e.onclick = () => {
+      if (!review.canLeave()) return;
       clearTimeout(paramTimer);
       send("example", { key: e.dataset.example });
     }),
 );
 on("stop", async () => {
+  if (!review.canLeave()) return;
   if (!confirm("停止本地预览服务？建模文件会保留。")) return;
   play(false);
   stopped = true;
@@ -1306,7 +1335,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "按 A 进入批注模式，点击模型表面添加文字，拖动卡片排版。普通模式点击卡片或编号可读全文。截图保存当前视角和全部批注。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1473,27 +1502,50 @@ on("resetPose", () => {
   seek(fraction);
 });
 function pick(e) {
+  return hitAt(e.clientX, e.clientY)?.part.i ?? null;
+}
+function hitAt(clientX, clientY) {
   if (!meta) return null;
+  camera.updateMatrixWorld();
+  scene.updateMatrixWorld();
   const r = viewport.getBoundingClientRect();
   ray.setFromCamera(
-    new T.Vector2((2 * (e.clientX - r.left)) / r.width - 1, 1 - (2 * (e.clientY - r.top)) / r.height),
+    new T.Vector2((2 * (clientX - r.left)) / r.width - 1, 1 - (2 * (clientY - r.top)) / r.height),
     camera,
   );
   let best = Infinity,
-    id = null;
+    result = null;
+  const cut =
+    clip && plane.distanceToPoint(ray.ray.origin) < 0 ? ray.ray.intersectPlane(plane, new Vec()) : null;
   for (const p of parts) {
     if (!p.visible) continue;
-    for (const hit of ray.intersectObject(p.mesh, false)) {
+    const intersections = ray.intersectObject(p.mesh, false);
+    // A cut face is drawn by the stencil pass. Match it instead of picking the far wall.
+    if (cut && p.solid) {
+      const distance = ray.ray.origin.distanceTo(cut);
+      let count = 0,
+        previous = -Infinity;
+      for (const hit of intersections) {
+        if (hit.distance >= distance - 1e-6) break;
+        if (hit.distance - previous > 1e-6) count++;
+        previous = hit.distance;
+      }
+      if (count % 2 && distance < best) {
+        result = { part: p, point: cut };
+        best = distance;
+      }
+    }
+    for (const hit of intersections) {
       if (!clip || plane.distanceToPoint(hit.point) >= -1e-6) {
         if (hit.distance < best) {
-          id = p.i;
+          result = { part: p, point: hit.point };
           best = hit.distance;
         }
         break;
       }
     }
   }
-  return id;
+  return result;
 }
 let down;
 viewport.addEventListener("pointerdown", (e) => {
@@ -1504,12 +1556,14 @@ viewport.addEventListener("pointerup", (e) => {
   let dist = Math.hypot(down[0] - e.clientX, down[1] - e.clientY);
   down = null;
   if (dist < 4) {
+    if (review.readAt(e)) return;
     const i = pick(e);
     select(i, e.ctrlKey || e.metaKey || e.shiftKey);
     if (i != null) parts[i].row?.scrollIntoView({ block: "nearest" });
   }
 });
 viewport.ondblclick = (e) => {
+  if ($("dialog").open) return;
   const i = pick(e);
   if (i != null) {
     select(i);
@@ -1519,6 +1573,7 @@ viewport.ondblclick = (e) => {
   }
 };
 window.addEventListener("keydown", (e) => {
+  if ($("reviewDialog").open || review.key(e)) return;
   if (
     e.ctrlKey ||
     e.altKey ||
@@ -1537,6 +1592,7 @@ window.addEventListener("keydown", (e) => {
     e: "edges",
     c: "clip",
     r: "reload",
+    a: "reviewToggle",
     escape: "clear",
   }[key];
   if (m) {

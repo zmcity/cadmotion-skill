@@ -1,6 +1,6 @@
 ---
 name: cadmotion
-description: 为 Codex 提供实时三维建模辅助。用 build123d 创建和修改机械零件、运动装配、玩具与手办。保存后实时预览，检查配合与干涉，生成供用户在 Bambu Studio 自行涂色和匹配耗材的分区白模。支持 STEP、STL 和无材料 3MF 白模导出。Use for live parametric CAD, mechanical assemblies and paintable figurines.
+description: 为 Codex 提供实时三维建模辅助。用 build123d 创建和修改机械零件、运动装配、玩具与手办。实时预览、定位批注、白板圈画、导出当前视角的批注截图、检查配合与干涉，生成供用户在 Bambu Studio 自行涂色的分区白模。支持 STEP、STL 和无材料 3MF 白模导出。Use for CAD design review, annotations, screenshots and live parametric modeling.
 license: LicenseRef-MITNC-1.1. See LICENSE and the third-party notices in scripts/ui.
 ---
 
@@ -21,6 +21,10 @@ license: LicenseRef-MITNC-1.1. See LICENSE and the third-party notices in script
 有配色参考时，用 `color_code` 标注色号与色名，`color_hex` 附上六位 HEX。分区名示例为 `10603 青色 #0086D6 · 头发`。优先采用用户给定值。推荐厂商色号时核对相应系列的色卡，使用色卡 HEX 并注明近似匹配。只有设计色值时可单独标注 HEX，未确定配色时保留部位名。详见[玩具白模](references/paintable.md)。
 
 机械件的预览色用于区分零件、功能或运动关系。依照工程要求保留指定的材料或色号，保留独立零件和紧固件。颜色相同的件仍可独立运动，颜色变化本身也不足以决定分件。详见[机械建模与装配](references/modeling.md)。
+
+## 设计评审
+
+点评现有设计时，优先打开原模型并保留当前视角。用 `A` 或「批注」暂停运动，点击表面定位文字，拖动文字卡片排版。普通模式仍显示批注。点击「截图」下载含当前视角和全部批注的 PNG。需要保留评审记录、根据用户批注改模或处理长文、隐藏零件时，参照[批注与截图](references/review.md)。
 
 ## 实时协作
 

@@ -9,3 +9,4 @@ __pycache__/
 *.stp
 *.stl
 *.3mf
+*.cadmotion.json

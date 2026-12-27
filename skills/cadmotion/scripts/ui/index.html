@@ -7,6 +7,7 @@
     <title>CadMotion · build123d</title>
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/review.css" />
   </head>
   <body>
     <header>
@@ -18,6 +19,21 @@
       <button id="watch" title="点击暂停或恢复文件监听"><em></em><span>实时同步</span></button
       ><button class="icon" id="reload" title="重新生成 · R" data-i="redo"></button>
       <div class="space"></div>
+      <button id="reviewToggle" disabled title="批注模式 · A" aria-pressed="false" aria-label="批注模式">
+        <i data-i="review"></i><span>批注</span><b id="reviewCount" hidden></b>
+      </button>
+      <button
+        id="reviewVisible"
+        class="icon"
+        hidden
+        data-i="eye"
+        aria-pressed="true"
+        title="隐藏批注"
+      ></button>
+      <button id="capture" disabled title="截图 · 下载当前视角和全部批注 PNG" aria-label="截图">
+        <i data-i="camera"></i><span>截图</span>
+      </button>
+      <span class="sep reviewSep"></span>
       <div class="drop">
         <button id="samples">示例 <i data-i="down"></i></button>
         <div class="menu" id="sampleMenu" hidden>
@@ -75,6 +91,34 @@
       <section id="workspace">
         <div id="stage">
           <div id="view"></div>
+          <canvas id="reviewLayer" aria-label="批注画板" hidden></canvas>
+          <div id="reviewTools" class="float" role="toolbar" aria-label="批注工具" hidden>
+            <button data-tool="note" title="点击零件表面添加文字" aria-label="文字批注">
+              <i data-i="review"></i>文字
+            </button>
+            <button data-tool="pen" title="拖动画笔" aria-label="画笔"><i data-i="pen"></i>画笔</button>
+            <button data-tool="arrow" title="拖向要指出的位置" aria-label="箭头">
+              <i data-i="arrow"></i>箭头
+            </button>
+            <span class="sep"></span>
+            <div id="reviewColors" aria-label="标记颜色"></div>
+            <span class="sep"></span>
+            <button
+              class="icon"
+              id="reviewUndo"
+              data-i="undo"
+              title="撤销 · Ctrl+Z"
+              aria-label="撤销"
+            ></button>
+            <button
+              class="icon"
+              id="reviewRedo"
+              data-i="redo"
+              title="重做 · Ctrl+Shift+Z"
+              aria-label="重做"
+            ></button>
+          </div>
+          <div id="reviewHint" hidden></div>
           <div id="toolbar" class="float">
             <button id="reset" class="icon" data-i="home" title="等轴视图 · H"></button
             ><button id="frontView" title="正视图">正视</button
@@ -124,6 +168,16 @@
         </div>
       </section>
       <aside id="right">
+        <section id="reviewPanel" hidden>
+          <div class="heading">
+            <h2>设计批注</h2>
+            <div class="space"></div>
+            <button id="reviewDone" class="primary">完成</button>
+          </div>
+          <p id="reviewStatus" role="status"></p>
+          <button id="reviewRetry" hidden>重新保存</button>
+          <div id="reviewList"></div>
+        </section>
         <section id="summary">
           <div class="eyebrow"><i data-i="cube"></i><span id="kind">装配体</span></div>
           <h1 id="title">CadMotion</h1>
@@ -226,6 +280,30 @@
       ><span id="cost"></span><span class="space"></span><span id="info"></span><span class="sep"></span
       ><span>正交视图</span><span class="sep"></span><span>mm</span>
     </footer>
+    <dialog id="reviewDialog" aria-labelledby="reviewTitle">
+      <form id="reviewForm">
+        <div class="heading">
+          <h2 id="reviewTitle">添加批注</h2>
+          <div class="space"></div>
+          <button class="icon" type="button" id="reviewClose" data-i="x" title="取消"></button>
+        </div>
+        <p id="reviewPart"></p>
+        <textarea
+          id="reviewText"
+          rows="4"
+          maxlength="280"
+          aria-label="批注内容"
+          placeholder="写下修改建议或待确认的问题…"
+          required
+        ></textarea>
+        <div class="heading">
+          <div id="noteColors" aria-label="文字颜色标记"></div>
+          <div class="space"></div>
+          <button type="button" id="reviewCancel">取消</button
+          ><button type="submit" class="primary" title="Ctrl+Enter">保存批注</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="dialog">
       <div class="heading">
         <h2></h2>
