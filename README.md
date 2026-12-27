@@ -1,6 +1,16 @@
 # CadMotion for Codex
 
-CadMotion 是面向 Codex 的实时三维建模辅助技能。描述需求，首版轮廓完成后即可打开预览。继续对话修改模型，每次保存都会在同一个浏览器窗口中更新。
+CadMotion 帮助用户和 Codex 从一张剖面草图开始讨论设计，再用 build123d 实时建模和评审。可在桌面窗口或浏览器中预览，修改脚本并保存即可更新。
+
+## 剖面草图与桌面版
+
+![层板、木方、折弯支架与塑料挡块的剖面草图](docs/sketch.png)
+
+从三维窗口点「剖面草图」，或在已安装桌面版的电脑上调用 `$cmdesign`。拖出实木木方、板材和塑料件，逐点绘制斜坡或折弯钣金，放置销钉、螺钉和孔位。点击端点标注尺寸。移动或改变部件尺寸后，吸附的尺寸与引线会跟随。
+
+Windows x64 桌面应用内置 Python 和 build123d。绘图窗口直接由 Electron 运行。其他程序可传入 `--output-dir`、`--name`、`--prompt` 和已有的 `--input` 草图。点击「完成」后自动写出高清 PNG、结构化毫米 JSON 和完成回执。请阅读[桌面版打包和调用说明](desktop/README.md)及[数据格式](skills/cadmotion/references/sketch.md)。
+
+仅需浏览器版时，直接打开 [sketch.html](skills/cadmotion/scripts/ui/sketch.html) 的本地副本并保留同目录脚本与样式。也可用 `python -B cm.py sketch --output drawing.html --no-open` 生成单文件离线版。浏览器按下载设置保存文件。
 
 ## 按用途选择设计目标
 
@@ -26,9 +36,13 @@ CadMotion 是面向 Codex 的实时三维建模辅助技能。描述需求，首
 
 将下面这句话发给带有 Skill Installer 的 Codex。
 
-> 请用 $skill-installer 从 https://github.com/zmcity/cadmotion-skill/tree/main/skills/cadmotion 安装 cadmotion。
+> 请用 $skill-installer 从 GitHub 的 zmcity/cadmotion-skill 安装 skills/cadmotion 和 skills/cmdesign。
+
+第二个技能负责快速打开桌面窗口。桌面版单独打包，安装技能不会自动下载可执行文件。没有预装桌面版时可按[构建说明](desktop/README.md)准备程序。
 
 下一轮对话中试试这个任务。
+
+> 用 $cmdesign 让我画一张层板和托架的位置图，完成后核对排距和板厚。
 
 > 用 $cadmotion 设计一只猫头鹰手办，先打开实时预览。眼圈、眼珠和高光分别保留涂色区，交付白模，我在 Bambu Studio 中自己选耗材。
 
@@ -36,7 +50,7 @@ CadMotion 是面向 Codex 的实时三维建模辅助技能。描述需求，首
 
 可安装目录为 [skills/cadmotion](skills/cadmotion)。需要复现特定版本时，将安装链接中的 `main` 换成提交号。若本机已有同名技能，先检查有无本地改动并保留备份，再安装更新。
 
-## 命令行试用
+## 外部 Python 环境试用
 
 准备 64 位 CPython 3.12 至 3.14。首次配置需要网络，自动优先使用 uv，也可通过 `setup --pip` 使用标准 venv 和 pip。专用环境与项目源文件分开放置。预览使用支持 WebGL 2 的浏览器，命令行检查可在无图形界面的环境运行。
 
@@ -94,6 +108,8 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 详见[环境与预览](skills/cadmotion/references/environment.md)、[建模与装配](skills/cadmotion/references/modeling.md)和[验证与交付](skills/cadmotion/references/validation.md)。
 
 ## 开发验证
+
+用带 Playwright 的解释器运行 `python -B tests/sketch_browser.py`，覆盖绘制、吸附、尺寸联动、撤销、保存与重开。安装 playwright-core 后，可用 `node tests/desktop.cjs <CadMotion.exe 路径> <新的测试目录>` 验证 Windows 桌面交付、取消和内置 CAD 服务。
 
 `python -B tests/review.py` 检查批注存储和文件隔离。端到端测试额外使用 Edge 和 Python Playwright。用安装了 Playwright 的解释器运行 `python -B tests/review_browser.py <CAD解释器路径>`，可在临时项目中验证画板交互、姿态切换、文件重开和 PNG 下载。
 

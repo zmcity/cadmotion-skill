@@ -1,5 +1,9 @@
 # 环境与预览
 
+## Windows 桌面版
+
+优先从 `%LOCALAPPDATA%/CadMotion/Desktop` 或 `CADMOTION_DESKTOP` 指向的安装目录启动。`CadMotion.exe` 打开草图窗口，`CadMotion.exe --preview` 打开内置三维示例。若要指定初始模型，向 `--preview` 传入可信文件绝对路径。命令行用 `CadMotionCLI.cmd doctor` 确认解释器位于应用的 `resources/python` 目录，再用同一入口执行 `check`、`white` 或 `export`。独立运行无需系统 Python。用户已配置 `CADMOTION_ENV` 时尊重其选择，不在内置环境中安装额外项目依赖。
+
 ## 解释器
 
 用 64 位 CPython 3.12 到 3.14 建立环境。Windows 可先用 `py -0p` 查找解释器。仅有 uv 时可用 `uv run --no-project --python 3.14 python -B <cm.py> setup`。Linux 或 macOS 中 Python 命令通常为 `python3`。使用包含空格的绝对路径时给路径加引号。

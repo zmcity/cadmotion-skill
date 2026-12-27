@@ -25,9 +25,27 @@ MARKER = ENV / ".cadmotion-env"
 EXAMPLES = HERE / "examples"
 WHITE_DEP = "manifold3d==4.0.0"
 
+# A portable installation has its own CPython. An explicit project venv takes precedence.
+DESKTOP = Path(os.environ.get("CADMOTION_DESKTOP") or CACHE / "CadMotion" / "Desktop")
+if (Path(sys.executable).parent.parent / "app" / "scripts" / "cm.py").is_file():
+    DESKTOP = Path(sys.executable).parent.parent.parent
+EMBEDDED = DESKTOP / "resources/python/python.exe"
+BUNDLED = (
+    os.name == "nt"
+    and not os.environ.get("CADMOTION_ENV")
+    and (DESKTOP / "CadMotion.exe").is_file()
+    and EMBEDDED.is_file()
+)
+if BUNDLED:
+    PYTHON = EMBEDDED
+
+
+def available():
+    return PYTHON.is_file() and (BUNDLED or (ENV / "pyvenv.cfg").is_file())
+
 
 def diagnose():
-    if not PYTHON.is_file() or not (ENV / "pyvenv.cfg").is_file():
+    if not available():
         print(
             f'CadMotion environment missing at {ENV}. Run python "{HERE / "cm.py"}" setup.',
             file=sys.stderr,
@@ -68,6 +86,8 @@ def probe():
 
 
 def setup(use_pip, white=False):
+    if BUNDLED:
+        return diagnose()
     if not (3, 12) <= sys.version_info[:2] <= (3, 14):
         raise ValueError("Use CPython 3.12 to 3.14 to create the CAD environment.")
     if ENV.exists() and not MARKER.is_file() and any(ENV.iterdir()):
@@ -107,6 +127,12 @@ def parser():
         "--pip", action="store_true", help="Use venv and pip even when uv is available"
     )
     commands.add_parser("doctor", help="Verify the interpreter, dependencies and a solid")
+    sketch = commands.add_parser(
+        "sketch", help="Draw a 2D section in the browser without a CAD kernel"
+    )
+    sketch.add_argument("drawing", type=Path, nargs="?", help="Optional saved section JSON")
+    sketch.add_argument("--output", type=Path, help="Create a self-contained .html file")
+    sketch.add_argument("--no-open", action="store_true")
     new = commands.add_parser("new", help="Copy a starter without overwriting a file")
     new.add_argument("template", choices=sorted(p.stem for p in EXAMPLES.glob("*.py")))
     new.add_argument("target", type=Path)
@@ -144,6 +170,10 @@ def main():
     if sys.argv[1:] == ["_probe"]:
         return probe()
     args = parser().parse_args()
+    if args.command == "sketch":
+        from sketch_page import launch
+
+        return launch(args.drawing, args.output, args.no_open)
     if args.command == "setup":
         return setup(args.pip, args.white)
     if args.command == "doctor":
@@ -159,7 +189,7 @@ def main():
     model = args.model.resolve()
     if not model.is_file() or model.suffix.lower() not in (".py", ".step", ".stp", ".stl"):
         raise ValueError(f"Expected a trusted .py, .step, .stp or .stl file: {model}")
-    if not PYTHON.is_file() or not (ENV / "pyvenv.cfg").is_file():
+    if not available():
         return diagnose()
     if args.command == "preview":
         if not 0 <= args.port <= 65535:

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN" data-seed="">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>剖面草图 · CadMotion</title>
+    <link rel="stylesheet" href="sketch.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="30" height="32" viewBox="0 0 32 34" fill="none">
+          <path fill="#008977" d="m16 1 15 8-6 3-9-5-9 5-6-3Z" />
+          <path fill="#00695e" d="M1 12l13 7v14L1 26Z" />
+          <path fill="#10a38b" d="M31 12l-14 7v14l14-7Z" />
+          <path fill="#00af90" d="m16 10 6 3.5-6 3-6-3Z" /></svg
+        ><b>CadMotion</b>
+      </div>
+      <div class="doc">
+        <input id="title" maxlength="80" aria-label="图纸名称" value="未命名剖面" /><small id="status"
+          >剖面草图</small
+        >
+      </div>
+      <div class="topactions">
+        <button id="model" hidden>三维预览</button><button id="new">新建</button
+        ><button id="demo">示例</button> <button id="open">打开</button
+        ><input type="file" accept=".json,application/json" id="file" hidden />
+        <button id="save" class="border" title="下载可编辑的 JSON 草图 · Ctrl+S">保存草图</button>
+        <details id="output">
+          <summary>导出 ▾</summary>
+          <div class="popup">
+            <button id="png">高清图片 PNG</button><button id="svg">矢量图 SVG</button>
+          </div>
+        </details>
+        <button id="done" class="primary" title="生成完整 PNG 与结构化 JSON">完成 ✓</button>
+      </div>
+    </header>
+    <div id="request" hidden></div>
+    <main>
+      <aside id="palette">
+        <h2>剖面草图 <small>mm</small></h2>
+        <div id="toolList"></div>
+        <div class="keys">
+          滚轮缩放　空格拖动画布<br />方向键微调　Alt 临时关闭吸附<br />Ctrl+D 复制　Delete 删除
+        </div>
+      </aside>
+      <section id="work">
+        <div id="bar">
+          <button id="undo" title="撤销 · Ctrl+Z">↶</button
+          ><button id="redo" title="重做 · Ctrl+Shift+Z">↷</button><i></i>
+          <button id="fit" title="缩放至全部内容 · F">适配</button><button id="minus" title="缩小">−</button
+          ><button id="zoom" title="恢复初始比例"></button><button id="plus" title="放大">＋</button>
+          <div class="spacer"></div>
+          <button id="grid" aria-pressed="true">网格</button
+          ><button id="snap" aria-pressed="true">吸附</button>
+          <select id="step" aria-label="网格步长">
+            <option>0.1 mm</option>
+            <option>0.5 mm</option>
+            <option selected>1 mm</option>
+            <option>5 mm</option>
+            <option>10 mm</option>
+          </select>
+        </div>
+        <div id="stage">
+          <svg id="paper" xmlns="http://www.w3.org/2000/svg" aria-label="剖面绘图区" tabindex="0"></svg>
+          <div id="empty" hidden>
+            <b>从左侧选一种材料，拖出第一个截面</b><span>试试「板材」或「折弯钣金」</span>
+          </div>
+          <div id="tip" role="status" hidden></div>
+          <div id="prompt">
+            <span id="hint"></span><button id="finishPath" hidden>结束绘制 ↵</button
+            ><button id="backPath" hidden>退一点</button><button id="cancel" hidden>取消</button>
+          </div>
+        </div>
+        <div id="foot">
+          <span id="coords">X　0　 Y　0</span><span id="metric"></span><span id="stats"></span>
+        </div>
+      </section>
+      <aside id="side">
+        <div id="props"></div>
+        <section class="layers">
+          <h3>图元 <small id="count"></small></h3>
+          <div id="list"></div>
+        </section>
+      </aside>
+    </main>
+    <dialog id="labelBox">
+      <form id="labelForm">
+        <h2>引线说明</h2>
+        <textarea
+          id="note"
+          maxlength="360"
+          rows="5"
+          aria-label="说明文字"
+          required
+          placeholder="材料、装配关系、预留间隙…"
+        ></textarea>
+        <div class="pair">
+          <button type="button" id="cancelNote">取消</button><button class="primary">确定</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="confirmBox">
+      <form method="dialog">
+        <h2 id="confirmTitle">替换当前草图？</h2>
+        <p id="confirmMessage"></p>
+        <div class="pair">
+          <button value="cancel">取消</button><button class="primary" value="ok">继续</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="sketch_geometry.js"></script>
+    <script src="sketch_render.js"></script>
+    <script src="sketch.js"></script>
+  </body>
+</html>

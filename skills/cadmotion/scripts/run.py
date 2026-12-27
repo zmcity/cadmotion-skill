@@ -236,6 +236,11 @@ class AppHandler(BaseHTTPRequestHandler):
         if url == "/api/mesh" and app.blob:
             return self.send_bytes(app.blob, "application/octet-stream", compressed=True)
         if url in [
+            "/sketch.html",
+            "/sketch.css",
+            "/sketch.js",
+            "/sketch_geometry.js",
+            "/sketch_render.js",
             "/measure.js",
             "/main.js",
             "/review.js",
@@ -246,9 +251,12 @@ class AppHandler(BaseHTTPRequestHandler):
             "/mark.svg",
         ]:
             src = UI / url[1:]
-            kind = {".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}[
-                src.suffix
-            ]
+            kind = {
+                ".html": "text/html",
+                ".js": "text/javascript",
+                ".css": "text/css",
+                ".svg": "image/svg+xml",
+            }[src.suffix]
             return self.send_bytes(src.read_bytes(), kind)
         self.send_error(404)
 

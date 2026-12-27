@@ -1,10 +1,16 @@
 ---
 name: cadmotion
-description: 为 Codex 提供实时三维建模辅助。用 build123d 创建和修改机械零件、运动装配、玩具与手办。实时预览、定位批注、白板圈画、导出当前视角的批注截图、检查配合与干涉，生成供用户在 Bambu Studio 自行涂色的分区白模。支持 STEP、STL 和无材料 3MF 白模导出。Use for CAD design review, annotations, screenshots and live parametric modeling.
+description: 用 CadMotion 绘制二维剖面草图，读取用户手绘的装配关系，或用 build123d 实时建模机械装配与玩具白模。支持三维预览、设计批注、截图、尺寸与干涉检查、STEP、STL、分区白模 3MF。Use for CAD section sketches, interactive design review and live parametric modeling.
 license: LicenseRef-MITNC-1.1. See LICENSE and the third-party notices in scripts/ui.
 ---
 
 # CadMotion 实时建模辅助
+
+## 先画剖面沟通
+
+用户要亲自画图、确认安装位置或指定装配关系时，优先调用 `$cmdesign`，传入当前任务的输出目录与简短提示。用户要求从现有草图继续时带上 `-InputFile`。等待「完成」回执后读取 PNG 和毫米 JSON，一并核对尺寸与未确定项。仅需二维草图时直接打开设计器，跳过三维环境配置。用户提供了草图且要求代画时，尽量先转成可编辑的剖面，再让用户调整。具体字段与入口见[剖面草图](references/sketch.md)。
+
+Windows 桌面版自带 Python 与 build123d。存在 `%LOCALAPPDATA%/CadMotion/Desktop/CadMotion.exe` 或 `CADMOTION_DESKTOP` 指定的便携目录时，优先使用该目录的 `CadMotionCLI.cmd` 执行下文的子命令，省略 `python -B $cm`。三维预览可直接用 `CadMotion.exe --preview <可信模型绝对路径>`。仅在没有桌面版或项目另有要求时配置外部环境。
 
 ## 先明确设计目标
 

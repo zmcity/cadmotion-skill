@@ -172,6 +172,21 @@ header .brand img {
   gap: 9px;
   min-width: 0;
 }
+#sketchLink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: var(--green);
+  background: var(--tone);
+  font-weight: 600;
+  text-decoration: none;
+}
+#sketchLink:hover { background: #caeee6; }
+@media (max-width: 990px) { #sketchLink span { display:none; } }
+@media (max-width: 455px) { header #sketchLink { padding-inline: 5px; } header #samples { padding: 4px; } }
 #file b {
   overflow: hidden;
   text-overflow: ellipsis;

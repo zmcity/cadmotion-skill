@@ -1,0 +1,4 @@
+interface:
+  display_name: "CadMotion 剖面草图"
+  short_description: "快速打开桌面设计器，绘制毫米剖面草图并把图纸和尺寸交给 Codex"
+  default_prompt: "用 $cmdesign 打开剖面草图设计器，等我点完成后读取 PNG 和 JSON，继续讨论装配关系。"

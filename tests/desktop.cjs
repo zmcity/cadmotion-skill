@@ -1,0 +1,83 @@
+// Optional packaged Windows regression test. Supply the EXE and a new test directory.
+const { _electron: electron } = require(process.env.PLAYWRIGHT_PACKAGE || "playwright-core");
+const fs = require("node:fs"),
+  path = require("node:path"),
+  assert = require("node:assert/strict");
+const app = path.resolve(process.argv[2]);
+const out = path.resolve(process.argv[3]);
+fs.mkdirSync(out);
+const options = {
+  executablePath: app,
+  env: {
+    ...process.env,
+    CADMOTION_TEST_HIDDEN: "1",
+    PATH: process.env.SystemRoot + "/System32;" + process.env.SystemRoot,
+  },
+  timeout: 40000,
+};
+async function session(args, test) {
+  const a = await electron.launch({ ...options, args });
+  const messages = [],
+    proc = a.process();
+  try {
+    const p = await a.firstWindow({ timeout: 40000 });
+    p.setDefaultTimeout(15000);
+    p.on("pageerror", (e) => messages.push(String(e)));
+    await p.waitForLoadState("domcontentloaded");
+    await test(p, a, proc);
+    assert.deepEqual(messages, []);
+  } finally {
+    if (proc.exitCode == null) await a.close().catch(() => {});
+  }
+}
+async function close(proc) {
+  if (proc.exitCode != null) return;
+  await Promise.race([
+    new Promise((r) => proc.once("exit", r)),
+    new Promise((_, e) => setTimeout(() => e(Error("application did not exit")), 20000).unref()),
+  ]);
+}
+const receipt = (name) => JSON.parse(fs.readFileSync(path.join(out, name + ".result.json"), "utf8"));
+async function main() {
+  const args = ["--output-dir", out, "--prompt", "请标注板厚和装配间隙"];
+  const input = process.argv[4] && path.resolve(process.argv[4]);
+  await session(
+    [...args, "--name", "section", ...(input ? ["--input", input] : [])],
+    async (p, a, proc) => {
+      await p.waitForSelector("#request");
+      assert.equal(await p.locator("#request").textContent(), "请标注板厚和装配间隙");
+      if (!input) await p.click("#demo");
+      await p.waitForSelector("[data-item]");
+      assert.equal(fs.existsSync(path.join(out, "section.result.json")), false);
+      await p.click("#done");
+      await close(proc);
+    },
+  );
+  const data = receipt("section");
+  assert.equal(data.status, "completed");
+  assert.ok(fs.statSync(data.png).size > 25000);
+  const sketch = JSON.parse(fs.readFileSync(data.json, "utf8"));
+  assert.equal(sketch.unit, "mm");
+  assert.equal(sketch.items.length, data.items);
+  assert.ok(sketch.items.filter((o) => o.kind === "dim").every((o) => Number.isFinite(o.value_mm)));
+  console.log("Delivered", data);
+  await session([...args, "--name", "cancel"], async (p, a, proc) => {
+    await p.waitForSelector("#request");
+    await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    await close(proc);
+  });
+  assert.equal(receipt("cancel").status, "cancelled");
+  assert.ok(!fs.existsSync(path.join(out, "cancel.png")));
+  await session(["--preview"], async (p, a) => {
+    await p.waitForSelector('#count:text-is("5")', { timeout: 48000 });
+    const opened = a.waitForEvent("window", { timeout: 16000 });
+    await p.click("#sketchLink");
+    const editor = await opened;
+    await editor.waitForSelector("[data-tool=sheet]");
+    console.log("PASS CAD preview and sketch link");
+  });
+}
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

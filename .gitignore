@@ -10,3 +10,5 @@ __pycache__/
 *.stl
 *.3mf
 *.cadmotion.json
+node_modules/
+desktop/dist/
