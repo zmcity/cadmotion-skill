@@ -1,5 +1,6 @@
 import { Vector3 } from "./three.js";
 import { palette, labels, layout, trace, snapshot } from "./review_draw.js";
+import { createCapture } from "./review_copy.js";
 
 const $ = (id) => document.getElementById(id);
 const dialog = $("reviewDialog"),
@@ -30,6 +31,7 @@ export function createReview(view) {
     relocate = -1,
     draftColor = 0;
   const { camera, api, invalidate, note } = view;
+  const capture = createCapture(note);
   const sources = new Map();
   function displayStatus(message, warn = false) {
     $("reviewStatus").textContent = message;
@@ -164,7 +166,7 @@ export function createReview(view) {
   function refresh() {
     const n = file.items.length;
     $("reviewToggle").disabled = !file.loaded && !file.error;
-    $("capture").disabled = !file.loaded;
+    $("capture").disabled = !file.loaded || capture.busy;
     $("reviewCount").hidden = !n;
     $("reviewCount").textContent = n;
     $("reviewVisible").hidden = !n || editing;
@@ -234,7 +236,7 @@ export function createReview(view) {
     shown = !shown;
     refresh();
   };
-  function bind(path, filename) {
+  function bind(path) {
     if (file?.path === path) {
       invalidate();
       return;
@@ -246,7 +248,6 @@ export function createReview(view) {
     panels = [];
     file = sources.get(path) || {
       path,
-      filename,
       items: [],
       undo: [],
       redo: [],
@@ -428,17 +429,17 @@ export function createReview(view) {
     if (points.length && points.some((p) => Math.hypot(p[0] - base[0], p[1] - base[1]) > 3))
       change(-1, mark);
   };
-  $("capture").onclick = () => {
+  $("capture").onclick = async () => {
     if (!file?.loaded) return;
     if (!view.ready()) return note("请等待设计构建成功后再截图");
     if (gesture) return note("请先完成当前笔迹");
-    try {
+    const marks = file.items;
+    await capture.copy(() => {
       const { clientWidth: w, clientHeight: h } = view.viewport;
       camera.updateMatrixWorld();
-      snapshot(view, file.items, projector(w, h), file.filename);
-    } catch (e) {
-      note("截图失败 · " + e.message);
-    }
+      return snapshot(view, marks, projector(w, h));
+    }, marks.length);
+    $("capture").disabled = !file?.loaded || capture.busy;
   };
   function canLeave() {
     if (file?.dirty) {

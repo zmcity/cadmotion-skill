@@ -198,6 +198,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Permissions-Policy", "clipboard-read=(), clipboard-write=(self)")
         self.send_header(
             "Content-Security-Policy",
             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
@@ -245,6 +246,7 @@ class AppHandler(BaseHTTPRequestHandler):
             "/main.js",
             "/review.js",
             "/review_draw.js",
+            "/review_copy.js",
             "/review.css",
             "/style.css",
             "/three.js",

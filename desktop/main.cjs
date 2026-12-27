@@ -1,4 +1,13 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, session } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  Menu,
+  session,
+  clipboard,
+  ClipboardItem,
+} = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -18,6 +27,7 @@ let editor = null,
   options = null,
   exitCode = 0;
 const workers = new Set();
+const previewURLs = new WeakMap();
 app.setName("CadMotion");
 app.setAppUserModelId("CadMotion.Desktop");
 function parse(argv) {
@@ -76,7 +86,7 @@ function result(payload) {
   }
   process.stdout.write(JSON.stringify(payload) + "\n");
 }
-function windowFor(preload) {
+function windowFor(preview = false) {
   const win = new BrowserWindow({
     title: "CadMotion",
     width: 1460,
@@ -87,7 +97,7 @@ function windowFor(preload) {
     show: false,
     icon: path.join(__dirname, "icon.png"),
     webPreferences: {
-      preload,
+      preload: path.join(__dirname, preview ? "review-preload.cjs" : "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -102,7 +112,8 @@ function windowFor(preload) {
   });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (!preload && url === new URL("/sketch.html", win.webContents.getURL()).href) openEditor();
+    const origin = previewURLs.get(win.webContents);
+    if (origin && url === new URL("/sketch.html", origin).href) openEditor();
     return { action: "deny" };
   });
   return win;
@@ -121,7 +132,7 @@ function openEditor() {
   }
   completed = false;
   modified = false;
-  editor = windowFor(path.join(__dirname, "preload.cjs"));
+  editor = windowFor();
   editor.loadURL(page);
   editor.on("close", (e) => {
     if (
@@ -159,7 +170,7 @@ function openPreview(model) {
   if (!exe || !fs.existsSync(exe)) throw Error("找不到随包 CAD 解释器");
   const args = ["-B", "-E", "-s", "-X", "utf8", path.join(cad, "run.py"), "--no-open"];
   if (model) args.push(path.resolve(model));
-  const win = windowFor(undefined);
+  const win = windowFor(true);
   const child = spawn(exe, args, { cwd: cad, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   workers.add(child);
   let line = "",
@@ -178,6 +189,7 @@ function openPreview(model) {
     const address = line.match(/CadMotion\s+(http:\/\/127\.0\.0\.1:\d+\/)/);
     if (address) {
       started = true;
+      previewURLs.set(win.webContents, address[1]);
       win.loadURL(address[1]);
     }
   });
@@ -193,6 +205,36 @@ function openPreview(model) {
     }
   });
 }
+ipcMain.handle("review:copy-png", async (event, bytes) => {
+  const expected = previewURLs.get(event.sender);
+  if (!expected || event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url !== expected)
+    throw Error("请在当前设计预览窗口中复制截图");
+  if (!(bytes instanceof ArrayBuffer) || bytes.byteLength < 33 || bytes.byteLength > 135000000)
+    throw Error("截图数据大小异常");
+  const png = Buffer.from(bytes);
+  const w = png.readUInt32BE(16),
+    h = png.readUInt32BE(20);
+  if (
+    png.subarray(0, 16).toString("hex") !== "89504e470d0a1a0a0000000d49484452" ||
+    !w ||
+    !h ||
+    w > 16384 ||
+    h > 16384 ||
+    w * h > 33000000
+  )
+    throw Error("无效的 PNG 截图");
+  const image = new Blob([png], { type: "image/png" });
+  // A Windows clipboard owner may still be closing its handle. Retry only this user action.
+  for (const delay of [0, 70, 180]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    try {
+      await clipboard.write([new ClipboardItem({ "image/png": image })]);
+      return;
+    } catch (err) {
+      if (delay === 180) throw err;
+    }
+  }
+});
 function check(event) {
   if (!editor || event.sender !== editor.webContents || event.senderFrame.url !== page)
     throw Error("请在设计器内操作");

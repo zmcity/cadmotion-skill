@@ -749,7 +749,7 @@ function newScene(buf, s) {
 
   const keep = activePath === s.active && previous === parts.map((p) => p.name).join("|");
   activePath = s.active;
-  review.bind(activePath, meta.filename);
+  review.bind(activePath);
   rev = s.rev;
   center = worldBox.getCenter(new Vec());
   unit = Math.max(worldBox.getSize(new Vec()).length(), 0.001);
@@ -1335,7 +1335,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "按 A 进入批注模式，点击模型表面添加文字，拖动卡片排版。普通模式点击卡片或编号可读全文。截图保存当前视角和全部批注。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "按 A 进入批注模式，点击模型表面添加文字，拖动卡片排版。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1573,7 +1573,7 @@ viewport.ondblclick = (e) => {
   }
 };
 window.addEventListener("keydown", (e) => {
-  if ($("reviewDialog").open || review.key(e)) return;
+  if ($("reviewDialog").open || $("copyDialog").open || review.key(e)) return;
   if (
     e.ctrlKey ||
     e.altKey ||

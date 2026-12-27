@@ -45,6 +45,7 @@ async function main() {
     [...args, "--name", "section", ...(input ? ["--input", input] : [])],
     async (p, a, proc) => {
       await p.waitForSelector("#request");
+      assert.equal(await p.evaluate(() => typeof window.cmReview), "undefined");
       assert.equal(await p.locator("#request").textContent(), "请标注板厚和装配间隙");
       if (!input) await p.click("#demo");
       await p.waitForSelector("[data-item]");
@@ -70,6 +71,40 @@ async function main() {
   assert.ok(!fs.existsSync(path.join(out, "cancel.png")));
   await session(["--preview"], async (p, a) => {
     await p.waitForSelector('#count:text-is("5")', { timeout: 48000 });
+    const downloads = [];
+    p.on("download", (d) => downloads.push(d.suggestedFilename()));
+    // Use the real isolated preload and IPC. Replace only the last OS write during tests.
+    await a.evaluate(({ clipboard, nativeImage }) => {
+      globalThis.savedSizes = [];
+      clipboard.write = async ([item]) => {
+        if (item.types.join() !== "image/png") throw Error("Wrong clipboard format");
+        const data = await item.getType("image/png");
+        const bitmap = nativeImage.createFromBuffer(Buffer.from(await data.arrayBuffer()));
+        globalThis.savedSizes.push(bitmap.getSize());
+      };
+    });
+    await p.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+      if (!window.cmReview || window.cmDesktop) throw Error("Incorrect preview bridge");
+    });
+    await p.click("#capture");
+    await p.waitForSelector('#notify:has-text("截图已复制到剪贴板")');
+    const sizes = await a.evaluate(() => globalThis.savedSizes);
+    assert.equal(sizes.length, 1);
+    assert.ok(sizes[0].width > 800 && sizes[0].height > 600);
+    assert.equal(downloads.length, 0);
+    assert.equal(
+      await p.evaluate(async () => {
+        try {
+          await window.cmReview.copyPng(new ArrayBuffer(4));
+          return false;
+        } catch (e) {
+          return e.message.includes("请再次点击");
+        }
+      }),
+      true,
+    );
+    console.log("PASS Electron clipboard bridge", sizes);
     const opened = a.waitForEvent("window", { timeout: 16000 });
     await p.click("#sketchLink");
     const editor = await opened;

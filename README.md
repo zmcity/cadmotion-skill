@@ -28,7 +28,7 @@ Windows x64 桌面应用内置 Python 和 build123d。绘图窗口直接由 Elec
 
 ![直线滑台的批注示例，三条定位文字、一处圈画和一个箭头](docs/review.png)
 
-「截图」直接下载一张包含当前模型画面和所有批注的 PNG。视野外、被隐藏或放不下的批注会列在图片下方。即使暂时关闭了批注显示，导出的图片也会包含这些内容。
+点击「复制截图」将当前模型画面和所有批注写入剪贴板，按 Ctrl+V 即可粘贴图片。视野外、被隐藏或放不下的批注会列在图片下方。即使暂时关闭了批注显示，图片也会包含这些内容。桌面版使用系统剪贴板。浏览器拒绝写入时会保留原图，供右键复制或重试，整个过程不自动下载截图。
 
 自己的模型会在同目录生成 `模型文件名.cadmotion.json`，重新打开时自动恢复。内置示例的批注只在本次服务中保留。详见[批注与截图](skills/cadmotion/references/review.md)。
 
@@ -111,7 +111,7 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 
 用带 Playwright 的解释器运行 `python -B tests/sketch_browser.py`，覆盖绘制、吸附、尺寸联动、撤销、保存与重开。安装 playwright-core 后，可用 `node tests/desktop.cjs <CadMotion.exe 路径> <新的测试目录>` 验证 Windows 桌面交付、取消和内置 CAD 服务。
 
-`python -B tests/review.py` 检查批注存储和文件隔离。端到端测试额外使用 Edge 和 Python Playwright。用安装了 Playwright 的解释器运行 `python -B tests/review_browser.py <CAD解释器路径>`，可在临时项目中验证画板交互、姿态切换、文件重开和 PNG 下载。
+`python -B tests/review.py` 检查批注存储和文件隔离。端到端测试额外使用 Edge 和 Python Playwright。用安装了 Playwright 的解释器运行 `python -B tests/review_browser.py <CAD解释器路径>`，可在临时项目中验证画板交互、姿态切换、文件重开、PNG 复制和拒绝授权后的重试。自动化测试使用内存接收图片，避免覆盖用户已有的剪贴板。
 
 配置 `setup --white` 后，使用同一 CAD 解释器运行 `python -B tests/white.py`，检查区域命名、体积、整体外壳和工程零件保护。
 

@@ -18,6 +18,21 @@
   color: #00675f;
   padding: 0 6px;
 }
+#copyDialog {
+  width: min(760px, 92vw);
+}
+#copyReason {
+  margin: 12px 0;
+  line-height: 1.7;
+}
+#copyPreview {
+  display: block;
+  max-width: 100%;
+  max-height: 57vh;
+  margin: 0 auto 14px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
 #reviewVisible[aria-pressed="false"] {
   opacity: 0.55;
 }

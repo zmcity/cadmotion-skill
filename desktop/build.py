@@ -19,7 +19,7 @@ def run(*args):
 def code(target):
     app = target / "resources/app"
     app.mkdir(exist_ok=True)
-    for name in ["main.cjs", "preload.cjs", "package.json", "icon.png"]:
+    for name in ["main.cjs", "preload.cjs", "review-preload.cjs", "package.json", "icon.png"]:
         shutil.copy2(BASE / name, app / name)
     shutil.copytree(
         SKILL / "scripts",

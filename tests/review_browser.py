@@ -1,5 +1,6 @@
 """Optional Edge integration test. Run with Playwright and pass the CAD Python executable."""
 
+import base64
 import json
 import math
 import shutil
@@ -17,6 +18,25 @@ ROOT = Path(__file__).resolve().parents[1] / "skills/cadmotion/scripts"
 def exercise(page, folder, model, url):
     loc = page.locator
     errors = []
+    downloads = []
+    page.on("download", lambda d: downloads.append(d.suggested_filename))
+    # Capture the clipboard payload in memory without touching the developer's clipboard.
+    page.add_init_script("""
+      window.attempts = [];
+      Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
+        async write(items) {
+          if (!navigator.userActivation.isActive) throw Error('missing user gesture');
+          if (window.deny) throw new DOMException('Blocked by browser', 'NotAllowedError');
+          if (items.length !== 1 || items[0].types.join() !== 'image/png') throw Error('Not a PNG');
+          const blob=await items[0].getType('image/png');
+          window.copied=await new Promise(resolve=>{
+            const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsDataURL(blob);
+          });
+          window.attempts.push(blob.size);
+          document.body.dataset.copied='true';
+        }
+      }});
+    """)
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("dialog", lambda dlg: dlg.accept())
     page.set_default_timeout(12000)
@@ -49,11 +69,13 @@ def exercise(page, folder, model, url):
         synced()
 
     def capture(name):
-        with page.expect_download() as dl:
-            loc("#capture").click()
-        target = folder / (name + ".png")
-        dl.value.save_as(target)
-        data = target.read_bytes()
+        page.evaluate("window.copied=null;delete document.body.dataset.copied")
+        loc("#capture").click()
+        expect(loc("body")).to_have_attribute("data-copied", "true")
+        expect(loc("#notify")).to_contain_text("截图已复制到剪贴板")
+        data = base64.b64decode(page.evaluate("window.copied.split(',')[1]"))
+        (folder / (name + ".png")).write_bytes(data)
+        assert not downloads
         assert data.startswith(b"\x89PNG") and len(data) > 40000
         return struct.unpack(">II", data[16:24])
 
@@ -88,6 +110,19 @@ def exercise(page, folder, model, url):
     expect(loc("#notify")).to_be_hidden()
     page.screenshot(path=folder / "workspace.png")
     assert capture("review") == dimensions
+    page.evaluate("window.deny=true")
+    loc("#capture").click()
+    expect(loc("#copyDialog")).to_be_visible()
+    loc("#copyPreview").evaluate("img => img.decode()")
+    expect(loc("#copyReason")).to_contain_text("复制图片")
+    assert not downloads
+    page.evaluate("window.deny=false;window.copied=null")
+    loc("#copyRetry").click()
+    expect(loc("#copyDialog")).to_be_hidden()
+    assert (
+        base64.b64decode(page.evaluate("window.copied.split(',')[1]"))
+        == (folder / "review.png").read_bytes()
+    )
     loc("#reviewDone").click()
     expect(loc("#reviewLayer")).to_be_visible()
     page.mouse.click(351, 163)
@@ -161,9 +196,9 @@ def exercise(page, folder, model, url):
     page.reload()
     expect(loc("#reviewCount")).to_have_text("1")
     assert not (ROOT / "examples/start.py.cadmotion.json").exists()
-    assert not errors, errors
+    assert not downloads and not errors, (downloads, errors)
     assert model.read_bytes() == (ROOT / "examples/carriage.py").read_bytes()
-    print("Review, local attachments, history, reload, file switching and PNG checks passed.")
+    print("Review, history, reload, image copy, blocked permission and retry checks passed.")
 
 
 def run(folder):

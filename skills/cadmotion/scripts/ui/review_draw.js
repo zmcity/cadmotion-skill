@@ -253,7 +253,7 @@ function appendix(ctx, extra, width, measureOnly = false) {
   return y;
 }
 
-export function snapshot(view, marks, project, filename) {
+export function snapshot(view, marks, project) {
   const { renderer, camera, scene, viewport } = view;
   const w = viewport.clientWidth,
     h = viewport.clientHeight;
@@ -286,21 +286,5 @@ export function snapshot(view, marks, project, filename) {
   layout(ctx, marks, project, w, h, { capture: true });
   ctx.translate(0, h);
   appendix(ctx, extra, w);
-  c.toBlob((blob) => {
-    if (!blob) {
-      view.note("无法生成 PNG，请缩小浏览器窗口再试");
-      return;
-    }
-    const url = URL.createObjectURL(blob),
-      a = document.createElement("a");
-    a.href = url;
-    a.download =
-      filename.replace(/\.[^.]+$/, "") +
-      "-批注-" +
-      new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "") +
-      ".png";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-    view.note("已生成 PNG · " + c.width + " × " + c.height + " · " + marks.length + " 条批注");
-  }, "image/png");
+  return c;
 }

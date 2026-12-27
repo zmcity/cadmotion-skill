@@ -1,7 +1,7 @@
 {
   "name": "cadmotion-desktop",
   "productName": "CadMotion",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "CadMotion desktop section sketcher and build123d viewer",
   "license": "SEE LICENSE IN ../LICENSE",

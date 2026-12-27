@@ -51,8 +51,8 @@
         aria-pressed="true"
         title="隐藏批注"
       ></button>
-      <button id="capture" disabled title="截图 · 下载当前视角和全部批注 PNG" aria-label="截图">
-        <i data-i="camera"></i><span>截图</span>
+      <button id="capture" disabled title="复制当前视角和全部批注到剪贴板" aria-label="复制截图">
+        <i data-i="camera"></i><span>复制截图</span>
       </button>
       <span class="sep reviewSep"></span>
       <div class="drop">
@@ -322,6 +322,22 @@
           <div class="space"></div>
           <button type="button" id="reviewCancel">取消</button
           ><button type="submit" class="primary" title="Ctrl+Enter">保存批注</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="copyDialog" aria-labelledby="copyTitle">
+      <form method="dialog">
+        <div class="heading">
+          <h2 id="copyTitle">截图尚未复制</h2>
+          <div class="space"></div>
+          <button class="icon" data-i="x" aria-label="关闭预览"></button>
+        </div>
+        <p id="copyReason" role="status"></p>
+        <img id="copyPreview" alt="当前视角与全部批注的截图" />
+        <div class="heading">
+          <div class="space"></div>
+          <button>关闭</button>
+          <button type="button" id="copyRetry" class="primary">重新复制</button>
         </div>
       </form>
     </dialog>
