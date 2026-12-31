@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from engine import worker
-from review_store import ReviewStore
+from review_store import ReviewStore, validate_rulers
 
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"
@@ -84,6 +84,12 @@ class Studio:
         self.active = ""
         self.watch = True
         self.reviews = ReviewStore(DEMOS.values())
+        self.rulers = ReviewStore(
+            DEMOS.values(),
+            suffix=".cadmotion-rulers.json",
+            version="cadmotion-rulers-v1",
+            validator=validate_rulers,
+        )
         self.open(path)
 
     def open(self, path):
@@ -243,6 +249,9 @@ class AppHandler(BaseHTTPRequestHandler):
             "/sketch_geometry.js",
             "/sketch_render.js",
             "/measure.js",
+            "/ruler.js",
+            "/ruler_pick.js",
+            "/ruler.css",
             "/main.js",
             "/review.js",
             "/review_draw.js",
@@ -272,11 +281,12 @@ class AppHandler(BaseHTTPRequestHandler):
             if not 0 <= n <= 4_000_000:
                 raise ValueError("请求过大")
             data = json.loads(self.rfile.read(n) or b"{}")
-            if cmd == "review":
+            if cmd in ("review", "rulers"):
                 with app.lock:
                     if data.get("path") != app.active or str(app.path) != app.active:
                         raise ValueError("设计文件已经切换，请在当前模型上重试")
-                    result = app.reviews.exchange(app.path, data)
+                    store = app.reviews if cmd == "review" else app.rulers
+                    result = store.exchange(app.path, data)
                 return self.send_bytes(result)
             if cmd == "example":
                 app.open(DEMOS[data["key"]])
@@ -318,7 +328,7 @@ class AppHandler(BaseHTTPRequestHandler):
                         raise ValueError("模型已换，请重试")
                     app.params = {str(k): float(v) for k, v in data["values"].items()}
                     app.schedule(0.12)
-            elif cmd in ("check", "distance", "export"):
+            elif cmd in ("check", "distance", "export", "features", "measure"):
                 if app.busy or app.error or data.get("rev") != app.rev:
                     raise ValueError("请等构建完成后再试")
                 result = app.call(dict(data, action=cmd))

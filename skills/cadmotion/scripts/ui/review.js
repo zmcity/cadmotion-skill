@@ -26,6 +26,7 @@ export function createReview(view) {
     mode = "note",
     color = 0;
   let panels = [],
+    linkedFields = "dxyz",
     gesture = null,
     pending = null,
     relocate = -1,
@@ -193,11 +194,11 @@ export function createReview(view) {
       card.append(title);
       const content = document.createElement("div");
       content.className = "body";
-      content.textContent = m.text || labels[m.kind];
+      content.textContent = view.ruler.annotate(m).text || labels[m.kind];
       card.append(content);
       const bar = document.createElement("div");
       bar.className = "actions";
-      if (m.kind === "note") bar.append(button("编辑", () => openEditor(m, i)));
+      bar.append(button("编辑", () => openEditor(m, i)));
       bar.append(
         button("重定位", () => {
           setTool("note");
@@ -214,6 +215,7 @@ export function createReview(view) {
   }
   function toggle(next) {
     if (!file) return;
+    if (next) view.ruler.close();
     editing = next;
     shown = true;
     if (editing) {
@@ -296,7 +298,18 @@ export function createReview(view) {
     ctx.clearRect(0, 0, w, h);
     const marks = file.items.slice();
     if (gesture?.move) marks[gesture.index] = gesture.move;
-    panels = layout(ctx, marks, projector(w, h), w, h, { drag: gesture?.index }).boxes;
+    const shownMarks = marks.map(view.ruler.annotate);
+    if (editing)
+      shownMarks.forEach((mark, i) => {
+        if (!mark.ruler) return;
+        const body = $("reviewList").children[i]?.querySelector(".body");
+        const text = mark.text || labels[mark.kind];
+        if (body && body.textContent !== text) body.textContent = text;
+      });
+    panels = layout(ctx, shownMarks, projector(w, h), w, h, {
+      drag: gesture?.index,
+      reserved: view.ruler.reserved(),
+    }).boxes;
     if (gesture?.pts) trace(ctx, gesture.pts, mode, color);
     if (pending) {
       const p = projector(w, h)(pending.mark).point;
@@ -314,7 +327,25 @@ export function createReview(view) {
     choose("noteColors", draftColor);
     $("reviewTitle").textContent = i < 0 ? "添加批注" : "编辑批注 " + (i + 1);
     $("reviewPart").textContent = mark.part ? "定位零件 · " + mark.part : "画板 · 空白区域";
+    field.required = mark.kind === "note";
+    field.placeholder = field.required ? "写下修改建议或待确认的问题…" : "可填写说明或只关联量尺";
     field.value = mark.text;
+    const select = $("reviewRuler"),
+      options = view.ruler.options();
+    $("reviewMeasure").hidden = !options.length && !mark.ruler;
+    select.replaceChildren(new Option("不关联量尺", ""));
+    for (const option of options) select.add(new Option(option.title, option.id));
+    if (mark.ruler && !options.some((o) => o.id === mark.ruler.id))
+      select.add(new Option("原量尺已移除", mark.ruler.id));
+    select.value = mark.ruler?.id || "";
+    linkedFields = mark.ruler?.fields ?? "dxyz";
+    select.onchange = () => {
+      $("reviewFields").hidden = !select.value;
+      view.ruler.settings($("reviewFields"), linkedFields, (value) => {
+        linkedFields = value;
+      });
+    };
+    select.onchange();
     dialog.showModal();
     field.focus();
     invalidate();
@@ -332,9 +363,13 @@ export function createReview(view) {
   };
   $("reviewForm").onsubmit = (e) => {
     e.preventDefault();
-    if (!pending || !field.value.trim()) return field.focus();
+    if (!pending || (field.required && !field.value.trim())) return field.focus();
     const { mark, i } = pending;
-    change(i, { ...mark, text: field.value.trim(), color: draftColor });
+    const edited = { ...mark, text: field.value.trim(), color: draftColor };
+    const id = $("reviewRuler").value;
+    if (id) edited.ruler = { id, fields: linkedFields };
+    else delete edited.ruler;
+    change(i, edited);
     dialog.close();
     if (i < 0) $("reviewList").lastElementChild?.scrollIntoView({ block: "nearest" });
   };
@@ -349,7 +384,7 @@ export function createReview(view) {
     if (editing || canvas.hidden) return false;
     const box = boxAt(pos(e));
     if (!box) return false;
-    const mark = file.items[box.index];
+    const mark = view.ruler.annotate(file.items[box.index]);
     view.pause();
     view.dialog("批注 " + (box.index + 1) + " · " + (mark.part || "画板"), mark.text);
     return true;
@@ -433,7 +468,7 @@ export function createReview(view) {
     if (!file?.loaded) return;
     if (!view.ready()) return note("请等待设计构建成功后再截图");
     if (gesture) return note("请先完成当前笔迹");
-    const marks = file.items;
+    const marks = file.items.map(view.ruler.annotate);
     await capture.copy(() => {
       const { clientWidth: w, clientHeight: h } = view.viewport;
       camera.updateMatrixWorld();
@@ -442,6 +477,7 @@ export function createReview(view) {
     $("capture").disabled = !file?.loaded || capture.busy;
   };
   function canLeave() {
+    if (!view.ruler.canLeave()) return false;
     if (file?.dirty) {
       if (!file.saving) return confirm("存在未保存的批注。仍要离开当前设计吗？");
       note("正在保存批注，请稍后重试");

@@ -3,6 +3,7 @@
 import ast
 import contextlib
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -232,9 +233,12 @@ def build_scene(path, params):
                     raise ValueError("motion(t) 应返回 pose()，缩放值须为正数")
                 keys = keys.round(9).tolist()
             is_solid = kind == "mesh" and bool(s.solids())
+            geometry_id = hashlib.sha256(v)
+            geometry_id.update(f)
             meta.append(
                 dict(
                     name=name,
+                    geometry_id=geometry_id.hexdigest()[:24],
                     region=item["region"],
                     color_code=state["color_codes"].get(item["region"]),
                     color_hex=state["color_hexes"].get(item["region"]),
@@ -366,6 +370,7 @@ def worker(conn):
     objs = []
     meta = []
     rev = 0
+    ruler = None
     while True:
         try:
             msg = conn.recv()
@@ -377,12 +382,24 @@ def worker(conn):
             with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
                 if msg["action"] == "build":
                     objs, meta, data, deps = scene(Path(msg["path"]), msg["params"])
+                    ruler = None
                     rev = msg["rev"]
                     result = dict(data=data, deps=deps)
                 else:
                     if rev != msg["rev"]:
                         raise RuntimeError("模型已变化，请重新加载后再试。")
-                    result = analyse(objs, meta, msg)
+                    if msg["action"] in ("features", "measure"):
+                        if ruler is None:
+                            from ruler import Ruler
+
+                            ruler = Ruler(objs, meta)
+                        result = (
+                            ruler.index()
+                            if msg["action"] == "features"
+                            else ruler.measure(msg["pairs"])
+                        )
+                    else:
+                        result = analyse(objs, meta, msg)
         except BaseException:
             result = dict(error=traceback.format_exc()[-4000:])
         result.update(ms=round((time.perf_counter() - start) * 1000), log=stream.getvalue()[-2000:])

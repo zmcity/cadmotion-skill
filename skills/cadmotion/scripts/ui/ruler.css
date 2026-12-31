@@ -1,0 +1,245 @@
+#rulerToggle {
+  color: #215967;
+  border: 1px solid var(--line);
+  font-weight: 600;
+  padding: 7px 11px;
+}
+#rulerToggle.active {
+  background: #0766a2;
+  color: white;
+  border-color: #0766a2;
+}
+#rulerCount {
+  background: #e0f1fc;
+  color: #164b7b;
+  min-width: 18px;
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 10px;
+}
+#rulerLayer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.measuring #view canvas {
+  cursor: crosshair;
+}
+.measuring #view canvas:active {
+  cursor: grabbing;
+}
+.measuring .navhint,
+.measuring #scale,
+.measuring #right > section:not(#rulerPanel) {
+  display: none;
+}
+.measuring #timeline {
+  opacity: 0.57;
+}
+#rulerTip {
+  position: absolute;
+  pointer-events: none;
+  color: white;
+  background: #123b56f5;
+  padding: 6px 10px;
+  border-radius: 6px;
+  max-width: 88%;
+  font-size: 12px;
+  box-shadow: 0 2px 8px #15324824;
+  z-index: 2;
+}
+#rulerDock {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  background: #fffffff7;
+  border: 1px solid #c3dbe9;
+  border-radius: 10px;
+  box-shadow: 0 3px 18px #142e4921;
+  padding: 6px 9px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#rulerDock button {
+  font-size: 13px;
+  padding: 5px 10px;
+  color: #36546d;
+}
+#rulerDock button[aria-pressed="true"],
+#rulerDock #rulerCancel {
+  background: #e1f1ff;
+  color: #005b9a;
+  font-weight: 600;
+}
+#rulerHint {
+  font-size: 12px;
+  color: #265577;
+  max-width: 240px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#rulerPanel .heading {
+  margin: 0;
+}
+#rulerPanel button {
+  height: auto;
+  font-size: 12px;
+  padding: 5px 9px;
+}
+#rulerPanel p {
+  margin: 10px 0 13px;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+#rulerActions {
+  display: flex;
+  gap: 6px;
+}
+#rulerActions button,
+#rulerRetry {
+  background: #eef5f9;
+  color: #23536e;
+}
+#rulerActions #rulerClear,
+#rulerPanel .warning {
+  color: #b34129;
+}
+#rulerRows article {
+  border: 1px solid #d9e5ed;
+  border-radius: 9px;
+  margin: 10px 0;
+  padding: 9px 10px;
+  display: grid;
+  gap: 6px;
+  background: #fbfdff;
+  overflow-wrap: anywhere;
+}
+#rulerRows article.active {
+  border-color: #3286c0;
+  background: #edf7ff;
+}
+#rulerRows article div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#rulerRows strong {
+  font-size: 15px;
+  color: #095e98;
+}
+#rulerRows small {
+  font-size: 11.5px;
+  color: #526a7a;
+}
+#rulerRows button {
+  color: #993a23;
+  padding: 3px 5px;
+}
+#rulerRows button:hover {
+  background: #fee8e3;
+}
+#rulerRows .measureFields,
+.measureFields {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+#rulerRows .measureFields button,
+.measureFields button {
+  padding: 3px 6px;
+  font-size: 12px;
+  color: #456075;
+  background: #edf2f6;
+  border-radius: 5px;
+  min-width: 22px;
+  font-weight: 500;
+}
+#rulerRows .measureFields button[data-field][aria-pressed="true"],
+.measureFields button[data-field][aria-pressed="true"] {
+  background: #0a669b;
+  color: white;
+}
+#rulerRows .measureFields button:not([data-field]),
+.measureFields button:not([data-field]) {
+  background: none;
+  color: #05695e;
+  padding-inline: 3px;
+}
+#rulerRows .measureFields button:hover,
+.measureFields button:hover {
+  box-shadow: inset 0 0 0 1px #479ac5;
+}
+#reviewMeasure {
+  margin-bottom: 12px;
+}
+#reviewMeasure select {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  text-align: left;
+  background: var(--pale, #f2f6f9);
+  margin: 5px 0 9px;
+}
+#reviewFields button {
+  padding: 5px 10px;
+}
+#rulerRows small:empty {
+  display: none;
+}
+#rulerRows strong {
+  font-size: 14px;
+  min-width: 0;
+  margin-right: auto;
+}
+#rulerRows .rulerNumber {
+  font-size: 11px;
+  color: #16679b;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #e1f1fc;
+  margin-right: 6px;
+}
+@media (max-width: 1120px) {
+  #rulerToggle span {
+    display: none;
+  }
+  #rulerToggle {
+    padding: 7px;
+  }
+}
+@media (max-width: 740px) {
+  #rulerCount {
+    display: none;
+  }
+  #rulerDock {
+    gap: 3px;
+  }
+  #rulerDock button {
+    padding: 4px 7px;
+  }
+}
+@media (max-width: 470px) {
+  header .brand,
+  #rulerDock .sep {
+    display: none;
+  }
+  #rulerToggle,
+  #capture,
+  #reviewToggle,
+  #sketchLink {
+    padding-inline: 5px;
+  }
+}

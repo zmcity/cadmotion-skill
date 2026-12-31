@@ -131,7 +131,14 @@ function paintCard(ctx, b, n, color) {
 
 // If a text card cannot fit the captured viewport, retain its numbered anchor and
 // put the full comment below the image. Never silently clip or omit a comment.
-export function layout(ctx, marks, project, width, height, { capture = false, drag = -1 } = {}) {
+export function layout(
+  ctx,
+  marks,
+  project,
+  width,
+  height,
+  { capture = false, drag = -1, reserved = [] } = {},
+) {
   const boxes = [],
     extra = [],
     pins = [];
@@ -153,9 +160,9 @@ export function layout(ctx, marks, project, width, height, { capture = false, dr
       stroke(ctx, pts, color, mark.kind === "arrow");
       if (capture && pts.some(([a, b]) => a < 0 || a > width || b < 0 || b > height))
         extra.push({ n, mark, reason: "笔迹超出视野" });
-      return;
+      if (!mark.text) return;
     }
-    const b = place(ctx, mark, point, width, height, boxes, index === drag, top);
+    const b = place(ctx, mark, point, width, height, [...boxes, ...reserved], index === drag, top);
     const crowded =
       b.y + b.h > height - 8 || b.x + b.w > width - 4 || boxes.some((r) => intersects(b, r));
     if (crowded && index !== drag) {
@@ -215,7 +222,7 @@ function appendix(ctx, extra, width, measureOnly = false) {
       title + (mark.text ? "\n" + mark.text : " · " + labels[mark.kind]),
       width - 75,
     );
-    const h = lines.length * 20 + 24 + (mark.text ? 0 : 72);
+    const h = lines.length * 20 + 24 + (mark.kind === "note" ? 0 : 72);
     if (!measureOnly) {
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, y, width, h);
@@ -228,7 +235,7 @@ function appendix(ctx, extra, width, measureOnly = false) {
         ctx.fillStyle = i ? ink : "#486378";
         ctx.fillText(t, 50, y + 22 + 20 * i);
       });
-      if (!mark.text) {
+      if (mark.kind !== "note") {
         const pts = mark.points.slice(1).map(([x, y]) => [x, y]);
         if (mark.kind === "arrow") pts.push([0, 0]);
         else pts.unshift([0, 0]);
@@ -260,7 +267,8 @@ export function snapshot(view, marks, project) {
   if (!w || !h) throw Error("请先展开三维视图");
   const c = document.createElement("canvas"),
     ctx = c.getContext("2d");
-  const { extra } = layout(ctx, marks, project, w, h, { capture: true });
+  const reserved = view.ruler.reserved();
+  const { extra } = layout(ctx, marks, project, w, h, { capture: true, reserved });
   const total = h + appendix(ctx, extra, w, true);
   const max = renderer.getContext().getParameter(renderer.getContext().MAX_RENDERBUFFER_SIZE);
   const ratio = Math.min(2, max / w, max / h, 16384 / total, Math.sqrt(32000000 / (w * total)));
@@ -274,6 +282,7 @@ export function snapshot(view, marks, project) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, total);
   const previous = renderer.getPixelRatio();
+  view.ruler.showHighlights(false);
   try {
     // Render and read in the same task; WebGL clears its drawing buffer after presentation.
     renderer.setPixelRatio(ratio);
@@ -281,9 +290,11 @@ export function snapshot(view, marks, project) {
     ctx.drawImage(renderer.domElement, 0, 0, w, h);
   } finally {
     renderer.setPixelRatio(previous);
+    view.ruler.showHighlights(true);
     view.invalidate();
   }
-  layout(ctx, marks, project, w, h, { capture: true });
+  view.ruler.paint(ctx, w, h, true);
+  layout(ctx, marks, project, w, h, { capture: true, reserved });
   ctx.translate(0, h);
   appendix(ctx, extra, w);
   return c;

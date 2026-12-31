@@ -1,5 +1,6 @@
 import * as T from "./three.js";
 import { createReview } from "./review.js";
+import { createRuler } from "./ruler.js";
 const $ = (id) => document.getElementById(id),
   all = (sel) => [...document.querySelectorAll(sel)];
 const paths = {
@@ -180,7 +181,7 @@ for (const [x, y, z, p, c] of [
 }
 const plane = new T.Plane(),
   ray = new T.Raycaster();
-const review = createReview({
+const view = {
   api,
   note,
   icon,
@@ -195,7 +196,12 @@ const review = createReview({
   clipped: (point) => clip && plane.distanceToPoint(point) < -1e-6,
   pause: () => play(false),
   ready: () => !!meta && !status.busy && !status.error && status.active === activePath,
-});
+  revision: () => rev,
+  reviewActive: () => review.active,
+};
+const ruler = createRuler(view);
+view.ruler = ruler;
+const review = createReview(view);
 function invalidate() {
   if (!raf) raf = requestAnimationFrame(frame);
 }
@@ -217,7 +223,9 @@ function frame(now) {
   }
   if (!meta) return;
   updateAxes();
+  ruler.update();
   renderer.render(scene, camera);
+  ruler.draw();
   review.draw();
 }
 function resize() {
@@ -751,6 +759,7 @@ function newScene(buf, s) {
   activePath = s.active;
   review.bind(activePath);
   rev = s.rev;
+  ruler.bind(activePath, rev);
   center = worldBox.getCenter(new Vec());
   unit = Math.max(worldBox.getSize(new Vec()).length(), 0.001);
   ray.params.Line.threshold = unit * 0.006;
@@ -891,7 +900,7 @@ function seek(t, clear = true) {
   invalidate();
 }
 function play(v) {
-  if (v && (review.active || !meta || $("timeline").hidden || stopped)) return;
+  if (v && (review.active || ruler.active || !meta || $("timeline").hidden || stopped)) return;
   playing = v;
   lastTime = performance.now();
   if (v) {
@@ -1335,7 +1344,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "按 A 进入批注模式，点击模型表面添加文字，拖动卡片排版。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注模式，点击模型表面添加文字，拖动卡片排版。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1538,7 +1547,7 @@ function hitAt(clientX, clientY) {
     for (const hit of intersections) {
       if (!clip || plane.distanceToPoint(hit.point) >= -1e-6) {
         if (hit.distance < best) {
-          result = { part: p, point: hit.point };
+          result = { part: p, point: hit.point, faceIndex: hit.faceIndex, lineIndex: hit.index };
           best = hit.distance;
         }
         break;
@@ -1556,6 +1565,7 @@ viewport.addEventListener("pointerup", (e) => {
   let dist = Math.hypot(down[0] - e.clientX, down[1] - e.clientY);
   down = null;
   if (dist < 4) {
+    if (ruler.active) return ruler.pick(e);
     if (review.readAt(e)) return;
     const i = pick(e);
     select(i, e.ctrlKey || e.metaKey || e.shiftKey);
@@ -1563,7 +1573,7 @@ viewport.addEventListener("pointerup", (e) => {
   }
 });
 viewport.ondblclick = (e) => {
-  if ($("dialog").open) return;
+  if ($("dialog").open || ruler.active) return;
   const i = pick(e);
   if (i != null) {
     select(i);
@@ -1584,6 +1594,11 @@ window.addEventListener("keydown", (e) => {
   )
     return;
   const key = e.key.toLowerCase();
+  if (ruler.active && key === "escape") {
+    e.preventDefault();
+    ruler.escape();
+    return;
+  }
   const m = {
     " ": "play",
     f: "fit",
@@ -1593,6 +1608,7 @@ window.addEventListener("keydown", (e) => {
     c: "clip",
     r: "reload",
     a: "reviewToggle",
+    m: "rulerToggle",
     escape: "clear",
   }[key];
   if (m) {

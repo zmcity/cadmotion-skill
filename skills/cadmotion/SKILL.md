@@ -1,6 +1,6 @@
 ---
 name: cadmotion
-description: 用 CadMotion 绘制二维剖面草图，读取用户手绘的装配关系，或用 build123d 实时建模机械装配与玩具白模。支持三维预览、设计批注、截图、尺寸与干涉检查、STEP、STL、分区白模 3MF。Use for CAD section sketches, interactive design review and live parametric modeling.
+description: 用 CadMotion 绘制二维剖面草图，读取手绘装配关系，或用 build123d 实时建模机械装配与玩具白模。支持三维预览、智能吸附点线面测距、独立显示 XYZ 分量与直线距离、批注截图、干涉检查、STEP、STL 和分区白模 3MF。Use for CAD measurement, sketches, design review and live modeling.
 license: LicenseRef-MITNC-1.1. See LICENSE and the third-party notices in scripts/ui.
 ---
 
@@ -29,6 +29,10 @@ Windows 桌面版自带 Python 与 build123d。存在 `%LOCALAPPDATA%/CadMotion/
 机械件的预览色用于区分零件、功能或运动关系。依照工程要求保留指定的材料或色号，保留独立零件和紧固件。颜色相同的件仍可独立运动，颜色变化本身也不足以决定分件。详见[机械建模与装配](references/modeling.md)。
 
 ## 设计评审
+
+用户要求测量三维模型时，直接用桌面应用的 `--preview` 加上可信模型绝对路径启动新预览，或用 `cm.py preview`。`$cmdesign` 单独启动时打开的是二维画板。更新量尺功能后应重新启动对应的三维预览服务，已有进程不会自动加载新的后端。
+
+测量特征时，按 `M` 开启「量尺」，依次选取两个点、边或面。孔距吸附两个圆心，间隙选相对的边或面。向用户说明测量对象、当前姿态和单位。每把量尺及关联批注都能独立开关直线与世界 X、Y、Z 方向距离。网格近似值带 `≈`，不得作为精确 CAD 尺寸。详见[智能量尺](references/ruler.md)。
 
 点评现有设计时，优先打开原模型并保留当前视角。用 `A` 或「批注」暂停运动，点击表面定位文字，拖动文字卡片排版。普通模式仍显示批注。「复制截图」把含当前视角和全部批注的 PNG 图片写入系统剪贴板，方便直接粘贴。浏览器拒绝写入时保留预览，允许重试或右键复制，禁止自动下载截图。二维草图的「完成」仍按任务输出目录交付 PNG 和 JSON。详见[批注与截图](references/review.md)。
 

@@ -22,6 +22,14 @@ Windows x64 桌面应用内置 Python 和 build123d。绘图窗口直接由 Elec
 
 ![直线滑台示例在远端工位的 CadMotion 预览](docs/cadmotion.png)
 
+## 三维智能量尺
+
+按 **M**，把鼠标移到零件上，等吸附提示出现后依次点选两处。可跨零件、混合选取点、边与面。量孔距用两个圆心，量净空用两条边或两个面。完成后读数留在模型上，拖动读数即可排版。
+
+![同一模型上独立显示孔距、空间对角线与滑块间隙](docs/ruler.png)
+
+每把量尺和每条关联批注都可独立显示直线距离、X、Y、Z，支持全显和全隐。复制截图保留这些选择。几何含义、吸附控制和保存方式见[智能量尺](skills/cadmotion/references/ruler.md)。
+
 ## 批注与截图
 
 把模型转到想讨论的角度，按 **A** 或点击「批注」。点选零件表面写下意见，拖动文字卡片排版，也可以用画笔圈出细节、用箭头指向修改位置。点击「完成批注」后，锚点跟随零件移动，文字始终水平朝向屏幕。
@@ -108,6 +116,8 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 详见[环境与预览](skills/cadmotion/references/environment.md)、[建模与装配](skills/cadmotion/references/modeling.md)和[验证与交付](skills/cadmotion/references/validation.md)。
 
 ## 开发验证
+
+`python -B tests/ruler.py` 覆盖六种点线面组合、圆心与圆弧、装配运动、网格与保存格式。用带 Playwright 的解释器运行 `python -B tests/ruler_browser.py <CAD解释器路径>` 验证吸附、显示开关、批注关联、移动更新与剪贴板图像。
 
 用带 Playwright 的解释器运行 `python -B tests/sketch_browser.py`，覆盖绘制、吸附、尺寸联动、撤销、保存与重开。安装 playwright-core 后，可用 `node tests/desktop.cjs <CadMotion.exe 路径> <新的测试目录>` 验证 Windows 桌面交付、取消和内置 CAD 服务。
 

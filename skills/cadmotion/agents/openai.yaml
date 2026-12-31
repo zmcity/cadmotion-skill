@@ -1,4 +1,4 @@
 interface:
   display_name: "CadMotion"
-  short_description: "绘制二维剖面草图，实时预览三维装配、批注设计并导出模型"
-  default_prompt: "用 $cadmotion 根据我的剖面草图建立可编辑的三维模型，先打开预览，再核对安装尺寸和运动间隙。"
+  short_description: "实时预览三维装配，智能吸附点线面测距，绘制剖面并批注设计"
+  default_prompt: "用 $cadmotion 打开三维预览，启用智能量尺，测量孔距并分别显示直线和 XYZ 距离。"
