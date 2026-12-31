@@ -257,6 +257,7 @@ function frame(now) {
   if (!meta) return;
   updateAxes();
   ruler.update();
+  review.update();
   renderer.render(scene, camera);
   ruler.draw();
   review.draw();

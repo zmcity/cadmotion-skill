@@ -1,5 +1,5 @@
 import { Matrix4 } from "./three.js";
-import { snap, isPoint, label, names, localPoint, screen, faceOverlay } from "./ruler_pick.js";
+import { snap, isPoint, label, names, localPoint, screen, faceOverlay, faceRange } from "./ruler_pick.js";
 const $ = (id) => document.getElementById(id);
 const blue = "#08669b",
   amber = "#bd4e0f";
@@ -154,8 +154,9 @@ export function createRuler(view) {
       if (file === f) refresh();
     }
   }
-  async function loadFeatures() {
-    if (features || fetching || !file.loaded || file.error || (!enabled && !file.items.length)) return;
+  async function loadFeatures(forPlane = false) {
+    if (features || fetching || !file?.loaded || file.error) return;
+    if (!forPlane && !enabled && !file.items.length) return;
     const tag = ticket;
     fetching = true;
     setStatus();
@@ -177,6 +178,19 @@ export function createRuler(view) {
         invalidate();
       }
     }
+  }
+  // Plane picking and measuring are mutually exclusive and share the same transient overlay.
+  function previewFace(hit) {
+    if (enabled) return;
+    if (hit?.cutNormal) return hoverFace.set(hit);
+    if (hit?.faceIndex == null) return hoverFace.clear();
+    if (!features) {
+      loadFeatures(true);
+      return hoverFace.clear();
+    }
+    const part = hit.part;
+    const face = faceRange(features.get(part.name), hit.faceIndex);
+    hoverFace.set({ part, face });
   }
   function bind(path) {
     ticket++;
@@ -712,6 +726,8 @@ export function createRuler(view) {
       return enabled;
     },
     bind,
+    prepareFaces: () => loadFeatures(true),
+    previewFace,
     update,
     draw,
     paint,

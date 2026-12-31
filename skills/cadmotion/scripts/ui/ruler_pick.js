@@ -28,7 +28,23 @@ export const screen = (v, camera, w, h) => {
   const p = v.clone().project(camera);
   return [(p.x + 1) * w * 0.5, (1 - p.y) * h * 0.5];
 };
-const same = (a, b) => a.part === b.part && a.index === b.index && a.kind === b.kind;
+// Tessellation keeps the triangles of each CAD face in one ordered range.
+export function faceRange(feature, index) {
+  if (!feature || index == null) return null;
+  if (feature.mesh) return { first: index, count: 1 };
+  const faces = feature.faces;
+  let low = 0,
+    high = faces.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    const face = faces[mid];
+    if (index < face.first) high = mid;
+    else if (index >= face.first + face.count) low = mid + 1;
+    else return face;
+  }
+  return null;
+}
+
 const clamp = (value) => Math.min(1, Math.max(0, value));
 
 // Search projected CAD features in screen pixels. Additional rays reject hidden candidates,
@@ -134,10 +150,9 @@ export function snap(view, features, event, mode) {
         if (lines) segment(a, b, id, "segment", [a, b]);
       }
       if (mode === "point" || altKey) offer("point", 0, at, 2, radius);
-      else if (mode !== "edge")
-        offer("triangle", index, at, 2, radius, { face: { first: index, count: 1 } });
+      else if (mode !== "edge") offer("triangle", index, at, 2, radius, { face: faceRange(f, index) });
     } else {
-      const face = f.faces.find((row) => row.first <= index && index < row.first + row.count);
+      const face = faceRange(f, index);
       if (!face) continue;
       if (mode === "point" || altKey) offer("surface", face.index, at, 2, radius);
       else if (mode !== "edge") offer("face", face.index, at, 2, radius, { face });
@@ -163,7 +178,16 @@ export function snap(view, features, event, mode) {
 export function faceOverlay(color) {
   let current = null,
     node = null;
+  function show(value) {
+    if (node) node.visible = value;
+    if (current?.cap) {
+      const { cap, original } = current;
+      cap.material.emissive.copy(original);
+      if (value) cap.material.emissive.set(color).multiplyScalar(0.42);
+    }
+  }
   function clear() {
+    show(false);
     if (node) {
       node.removeFromParent();
       node.geometry.dispose();
@@ -173,11 +197,20 @@ export function faceOverlay(color) {
     node = null;
   }
   function set(candidate) {
+    // A section cap is drawn through a stencil and has no triangle range.
+    const cap = candidate?.cutNormal && candidate.part.cap;
+    if (cap) {
+      if (current?.cap === cap) return;
+      clear();
+      current = { cap, original: cap.material.emissive.clone() };
+      show(true);
+      return;
+    }
     if (!candidate?.face) {
       clear();
       return;
     }
-    if (current?.part === candidate.part && same(current.ref, candidate.ref)) return;
+    if (current?.part === candidate.part && current.face.first === candidate.face.first) return;
     clear();
     current = candidate;
     const { part, face } = candidate,
@@ -204,11 +237,5 @@ export function faceOverlay(color) {
     node.renderOrder = 20003;
     part.node.add(node);
   }
-  return {
-    set,
-    clear,
-    show(value) {
-      if (node) node.visible = value;
-    },
-  };
+  return { set, clear, show };
 }

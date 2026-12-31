@@ -124,11 +124,48 @@ def check(p, url, model):
     tag("安装面").click()
     off([])
     loc("#reviewToggle").click()
-    tool("plane")
+    # Compare a rendered patch covering several triangles on the worktable.
+    def surface():
+        p.evaluate(
+            "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))"
+        )
+        return p.screenshot(clip={"x": 557, "y": 282, "width": 160, "height": 134})
+
+    with p.expect_response(lambda response: response.url.endswith("/api/features")) as request:
+        tool("plane")
+    request.value.finished()
+    clean = surface()
+    p.mouse.move(621, 324)
+    top = surface()
+    assert top != clean
+    shot("hover-top")
+    p.mouse.move(678, 320)
+    assert surface() == top
+    p.mouse.move(550, 365)
+    side = surface()
+    assert side not in (clean, top)
+    shot("hover-side")
+    p.mouse.move(330, 175)
+    assert surface() == clean
+    p.mouse.move(621, 324)
+    assert surface() == top
+    p.mouse.move(120, 200)
+    assert surface() == clean
+    expect(loc(".planeRoot")).to_have_count(0)
+    expect(loc("#rulerToggle")).to_have_attribute("aria-pressed", "false")
     p.mouse.click(621, 324)
     wait()
     expect(loc(".planeRoot")).to_have_count(1)
+    # Selection mode only previews the saved plane. A side wall offers no match.
+    p.mouse.move(330, 175)
+    guide = surface()
+    p.mouse.move(678, 320)
+    assert surface() != guide
+    p.mouse.move(550, 365)
+    assert surface() == guide
     tool("note")
+    p.mouse.move(678, 320)
+    assert surface() == clean
     p.mouse.click(664, 357)
     expect(loc("#reviewList > .pointRoot")).to_have_count(1)
     expect(loc(".planeRoot .pointRoot")).to_have_count(0)

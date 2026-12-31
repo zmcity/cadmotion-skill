@@ -82,8 +82,7 @@ export function planeTools(view, canvas) {
       return point.toArray();
     });
   }
-  function planeAt(pos, planes, active) {
-    const picked = hit(pos);
+  function planeAt(pos, planes, active, picked = hit(pos)) {
     if (!picked) return null;
     const at = picked.part.mesh.worldToLocal(picked.point.clone());
     const n = picked.localNormal || (picked.cutNormal ? inPart(picked.cutNormal, picked.part) : null);

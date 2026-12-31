@@ -155,7 +155,9 @@ export function createReview(view) {
     choose(id, 0);
   }
   function setTool(tool) {
+    clearHover();
     mode = tool;
+    if (mode === "plane" && view.ready()) view.ruler.prepareFaces();
     if (mode === "plane" || mode === "note") activePlane = null;
     if (mode !== "select") chosen = -1;
     $("reviewColors").hidden = mode === "select" || mode === "plane";
@@ -179,7 +181,7 @@ export function createReview(view) {
               chosen >= 0
                 ? "已选择批注 " + (chosen + 1) + " · Enter 编辑 · Delete 删除"
                 : "点选批注或已有平面 · Alt+点击选取卡片下的笔迹",
-            plane: "点选零件表面创建平面，或点击背景创建视图平面",
+            plane: "悬停高亮零件表面，点击创建参考平面 · 点击背景创建视图平面",
             note: "点选表面建立参考点 · 拖动文字排版",
             pen: activePlane ? "在选定平面上拖动圈画" : "先点选绘图平面，或直接拖动画笔",
             arrow: activePlane ? "在选定平面上拖动绘制箭头" : "先点选绘图平面，或直接拖出箭头",
@@ -410,6 +412,7 @@ export function createReview(view) {
     invalidate();
   };
   function bind(path) {
+    clearHover();
     if (file?.path === path) {
       invalidate();
       return;
@@ -586,7 +589,36 @@ export function createReview(view) {
     );
     return true;
   }
+  function markerAt([x, y]) {
+    return planeMarkers.find((m) => Math.abs(m.x - x) <= 12 && Math.abs(m.y - y) <= 10);
+  }
+  let planePointer = null;
+  function clearHover() {
+    if (!planePointer) return;
+    planePointer = null;
+    view.ruler.previewFace(null);
+    invalidate();
+  }
+  // Resolve only the last pointer position per frame, including after the CAD index arrives.
+  function update() {
+    if (!planePointer) return;
+    if (!view.ready() || !file?.loaded) return clearHover();
+    const { clientX, clientY } = planePointer;
+    const hit = view.hitAt(clientX, clientY);
+    if (
+      mode === "select" &&
+      (!shown || !planes.planeAt(pos(planePointer), file.planes, activePlane, hit))
+    ) {
+      canvas.style.cursor = "default";
+      return clearHover();
+    }
+    if (mode === "select") canvas.style.cursor = "pointer";
+    view.ruler.previewFace(hit);
+  }
+  canvas.onpointerleave = clearHover;
+  window.addEventListener("blur", clearHover);
   canvas.onpointerdown = (e) => {
+    clearHover();
     if (!editing || e.button !== 0 || !e.isPrimary || !file.loaded) return;
     if (!view.ready()) return note("请等待当前设计构建成功");
     e.preventDefault();
@@ -601,9 +633,7 @@ export function createReview(view) {
     }
     let box = mode === "note" && relocate < 0 && boxAt(start);
     if (mode === "select") {
-      const marker = planeMarkers.find(
-        (m) => Math.abs(m.x - start[0]) <= 12 && Math.abs(m.y - start[1]) <= 10,
-      );
+      const marker = markerAt(start);
       if (marker) {
         focusPlane(marker.id);
         return;
@@ -627,12 +657,14 @@ export function createReview(view) {
   };
   canvas.onpointermove = (e) => {
     if (!gesture) {
-      if (mode === "select") {
+      if (mode === "plane" || mode === "select") {
         const p = pos(e);
-        canvas.style.cursor =
-          hitMark(p, panels, paths) || planeMarkers.some((m) => Math.hypot(m.x - p[0], m.y - p[1]) <= 13)
-            ? "pointer"
-            : "default";
+        const mark = mode === "select" && (markerAt(p) || hitMark(p, e.altKey ? [] : panels, paths));
+        canvas.style.cursor = mode === "plane" ? "crosshair" : mark ? "pointer" : "default";
+        if (e.buttons || mark || (mode === "select" && (!shown || !file.planes.length)))
+          return clearHover();
+        planePointer = e;
+        invalidate();
         return;
       }
       canvas.style.cursor = mode === "note" && relocate < 0 && boxAt(pos(e)) ? "move" : "crosshair";
@@ -663,6 +695,7 @@ export function createReview(view) {
     invalidate();
   };
   canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+    clearHover();
     if (e.pointerId === gesture?.id) {
       gesture = null;
       invalidate();
@@ -780,6 +813,7 @@ export function createReview(view) {
   }
   return {
     bind,
+    update,
     draw,
     key,
     canLeave,
