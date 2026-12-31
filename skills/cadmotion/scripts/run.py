@@ -259,6 +259,7 @@ class AppHandler(BaseHTTPRequestHandler):
             "/ruler_pick.js",
             "/ruler.css",
             "/main.js",
+            "/orbit.js",
             "/assembly_tree.js",
             "/assembly_tree.css",
             "/review_planes.js",

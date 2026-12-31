@@ -38,6 +38,96 @@ async function close(proc) {
   ]);
 }
 const receipt = (name) => JSON.parse(fs.readFileSync(path.join(out, name + ".result.json"), "utf8"));
+async function checkOrbit(p) {
+  // Check the projected axes rendered by the viewer, independent of camera internals.
+  const view = await p.locator("#view canvas").boundingBox();
+  const x = view.x + view.width / 2,
+    h = view.height;
+  async function axes(expected) {
+    await p.waitForFunction(
+      (values) =>
+        values.every(([id, cx, cy]) => {
+          const circle = document.querySelector('#axis [data-dir="' + id + '"] circle');
+          return (
+            circle &&
+            Math.abs(circle.cx.baseVal.value - 46 - 30 * cx) < 0.5 &&
+            Math.abs(circle.cy.baseVal.value - 46 - 30 * cy) < 0.5
+          );
+        }),
+      expected,
+      { timeout: 4000 },
+    );
+  }
+  const front = [
+    [1, 1, 0],
+    [2, 0, 0],
+    [3, 0, -1],
+  ];
+  const back = [
+    [1, 1, 0],
+    [2, 0, 0],
+    [3, 0, 1],
+  ];
+  const home = await p.locator("#axis").getAttribute("data-svg");
+  for (const sign of [1, -1]) {
+    await p.click("#frontView");
+    await axes(front);
+    const y = view.y + h * (sign > 0 ? 0.25 : 0.75);
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    for (const angle of [85, 90, 95, 120, 180]) {
+      const rad = (sign * angle * Math.PI) / 180;
+      await p.mouse.move(x, y + (sign * h * angle) / 360, { steps: 3 });
+      await axes([
+        [1, 1, 0],
+        [2, 0, -Math.sin(rad)],
+        [3, 0, -Math.cos(rad)],
+      ]);
+    }
+    await p.mouse.up();
+  }
+  await p.mouse.move(x, view.y + h / 2);
+  const scale = () =>
+    p
+      .locator("#ruler")
+      .evaluate((el) => parseFloat(el.style.width) / parseFloat(el.nextElementSibling.textContent));
+  const initial = await scale();
+  await p.mouse.wheel(0, -250);
+  await p.waitForFunction((before) => {
+    const el = document.querySelector("#ruler");
+    return parseFloat(el.style.width) / parseFloat(el.nextElementSibling.textContent) > before * 1.05;
+  }, initial);
+  await p.mouse.down({ button: "right" });
+  await p.mouse.move(x + 55, view.y + h / 2 + 20, { steps: 3 });
+  await p.mouse.up({ button: "right" });
+  await axes(back);
+  await p.keyboard.press("f");
+  await p.waitForFunction((before) => {
+    const el = document.querySelector("#ruler");
+    return (
+      Math.abs(parseFloat(el.style.width) / parseFloat(el.nextElementSibling.textContent) - before) < 0.01
+    );
+  }, initial);
+  await axes(back);
+  // A horizontal quarter turn follows the inverted camera's screen axes.
+  const y = view.y + h / 2;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + h / 4, y, { steps: 5 });
+  await axes([
+    [1, 0, 0],
+    [2, 1, 0],
+    [3, 0, 1],
+  ]);
+  await p.mouse.move(x, y, { steps: 5 });
+  await p.mouse.up();
+  await axes(back);
+  assert.equal(await p.locator(".node.sel").count(), 0);
+  await p.keyboard.press("h");
+  await p.waitForFunction((svg) => document.querySelector("#axis").dataset.svg === svg, home);
+  console.log("PASS top/bottom crossing, inverted horizontal drag, zoom, fit and home");
+}
+
 async function main() {
   const args = ["--output-dir", out, "--prompt", "请标注板厚和装配间隙"];
   const input = process.argv[4] && path.resolve(process.argv[4]);
@@ -73,6 +163,7 @@ async function main() {
     await p.waitForSelector('#count:text-is("5")', { timeout: 48000 });
     await p.waitForSelector(".groupRow .bodyRow .node");
     assert.equal(await p.locator("#tree > .groupRow").count(), 2);
+    await checkOrbit(p);
     const first = p.locator(".groupRow").first();
     await first.locator(".groupEye").click();
     assert.equal(await p.locator(".node.off").count(), 3);

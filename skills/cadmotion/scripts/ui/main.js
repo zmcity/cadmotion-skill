@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { createOrbit } from "./orbit.js";
 import { createReview } from "./review.js";
 import { createRuler } from "./ruler.js";
 import { createAssemblyTree } from "./assembly_tree.js";
@@ -166,12 +167,7 @@ try {
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 viewport.append(renderer.domElement);
 renderer.localClippingEnabled = true;
-const ctl = new T.OrbitControls(camera, renderer.domElement);
-ctl.zoomSpeed = 1;
-ctl.minZoom = 0.02;
-ctl.maxZoom = 150;
-ctl.screenSpacePanning = true;
-ctl.addEventListener("change", invalidate);
+const ctl = createOrbit(camera, renderer.domElement, invalidate, pickAt);
 const hemi = new T.HemisphereLight(0xffffff, 0xd2dce7, 1.95);
 scene.add(hemi);
 for (const [x, y, z, p, c] of [
@@ -270,14 +266,10 @@ function resize() {
   invalidate();
 }
 new ResizeObserver(resize).observe(viewport);
-function orient(v, refit = true) {
-  const p = ctl.target.clone();
-  camera.position.copy(p).addScaledVector(v.normalize(), unit * 5);
-  camera.up.copy(Z);
-  camera.lookAt(p);
-  ctl.update();
-  if (refit) fit();
-  invalidate();
+function orient(v) {
+  if (!meta) return;
+  ctl.orient(v, unit * 5);
+  fit();
 }
 function fit() {
   if (!meta) return;
@@ -292,7 +284,7 @@ function fit() {
     up = new Vec(0, 1, 0).applyQuaternion(camera.quaternion);
   const project = (a) => Math.abs(a.x) * size.x + Math.abs(a.y) * size.y + Math.abs(a.z) * size.z;
   span = Math.max(project(right) / aspect, project(up), unit * 0.01) * 1.3;
-  const dir = camera.position.clone().sub(ctl.target).normalize();
+  const dir = Z.clone().applyQuaternion(camera.quaternion);
   c.addScaledVector(up, span * 0.012);
   ctl.target.copy(c);
   camera.position.copy(c).addScaledVector(dir, Math.max(5 * unit, span * 3));
@@ -850,8 +842,7 @@ function newScene(buf, s) {
   selectInfo();
   resize();
   if (!keep) {
-    if (parts.every((p) => !p.solid) && worldBox.max.z - worldBox.min.z < 0.0001)
-      orient(new Vec(0, -0.0001, 1));
+    if (parts.every((p) => !p.solid) && worldBox.max.z - worldBox.min.z < 0.0001) orient(Z);
     else home();
   } else if (wasPlaying) play(true);
   invalidate();
@@ -1351,7 +1342,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n按住左键拖动可连续翻过顶部和底部。右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 保持方向并适配窗口    H 恢复等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1564,24 +1555,16 @@ function hitAt(clientX, clientY) {
   }
   return result;
 }
-let down;
-viewport.addEventListener("pointerdown", (e) => {
-  if (e.button === 0) down = [e.clientX, e.clientY];
-});
-viewport.addEventListener("pointerup", (e) => {
-  if (!down || e.button !== 0 || !meta) return;
-  let dist = Math.hypot(down[0] - e.clientX, down[1] - e.clientY);
-  down = null;
-  if (dist < 4) {
-    if (ruler.active) return ruler.pick(e);
-    if (review.readAt(e)) return;
-    const i = pick(e);
-    select(i, e.ctrlKey || e.metaKey || e.shiftKey);
-    if (i != null) parts[i].row?.scrollIntoView({ block: "nearest" });
-  }
-});
+function pickAt(e) {
+  if (!meta) return;
+  if (ruler.active) return ruler.pick(e);
+  if (review.readAt(e)) return;
+  const i = pick(e);
+  select(i, e.ctrlKey || e.metaKey || e.shiftKey);
+  if (i != null) parts[i].row?.scrollIntoView({ block: "nearest" });
+}
 viewport.ondblclick = (e) => {
-  if ($("dialog").open || ruler.active) return;
+  if ($("dialog").open || ruler.active || ctl.dragged) return;
   const i = pick(e);
   if (i != null) {
     select(i);

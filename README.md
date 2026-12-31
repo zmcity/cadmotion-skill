@@ -22,6 +22,12 @@ Windows x64 桌面应用内置 Python 和 build123d。绘图窗口直接由 Elec
 
 ![直线滑台示例在远端工位的 CadMotion 预览](docs/cadmotion.png)
 
+## 三维视角
+
+按住左键上下拖动，可以连续翻过模型顶部或底部。翻到背面后，横向拖动仍沿屏幕水平方向旋转。右键拖动平移，滚轮或中键上下拖动缩放。
+
+按 **F** 保持当前朝向并让可见零件适配窗口。按 **H** 恢复等轴视图。点击坐标轴的正端或负端可切换到对应的正交视图。
+
 ## 三维智能量尺
 
 按 **M**，把鼠标移到零件上，等吸附提示出现后依次点选两处。可跨零件、混合选取点、边与面。量孔距用两个圆心，量净空用两条边或两个面。完成后读数留在模型上，拖动读数即可排版。
@@ -127,7 +133,7 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 
 `python -B tests/ruler.py` 覆盖六种点线面组合、圆心与圆弧、装配运动、网格与保存格式。用带 Playwright 的解释器运行 `python -B tests/ruler_browser.py <CAD解释器路径>` 验证吸附、显示开关、批注关联、移动更新与剪贴板图像。
 
-用带 Playwright 的解释器运行 `python -B tests/sketch_browser.py`，覆盖绘制、吸附、尺寸联动、撤销、保存与重开。安装 playwright-core 后，可用 `node tests/desktop.cjs <CadMotion.exe 路径> <新的测试目录>` 验证 Windows 桌面交付、取消和内置 CAD 服务。
+用带 Playwright 的解释器运行 `python -B tests/sketch_browser.py`，覆盖绘制、吸附、尺寸联动、撤销、保存与重开。安装 playwright-core 后，可用 `node tests/desktop.cjs <CadMotion.exe 路径> <新的测试目录>` 验证 Windows 桌面交付、取消和内置 CAD 服务，包括四元数连续翻转、视角适配和复位。
 
 `python -B tests/review.py` 检查批注存储和文件隔离。端到端测试额外使用 Edge 和 Python Playwright。用安装了 Playwright 的解释器运行 `python -B tests/review_browser.py <CAD解释器路径>`，可在临时项目中验证画板交互、姿态切换、文件重开、PNG 复制和拒绝授权后的重试。自动化测试使用内存接收图片，避免覆盖用户已有的剪贴板。
 
