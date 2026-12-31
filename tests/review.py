@@ -86,6 +86,21 @@ class Review(unittest.TestCase):
                 self.store.exchange(self.path, dict(current, items=invalid))
         self.assertEqual(self.store.exchange(self.path, {}), current)
 
+    def test_independent_mark_and_plane_visibility(self):
+        before = self.store.exchange(self.path, {})
+        ref = dict(id="plane", part="支座", origin=[0, 0, 0], normal=[0, 0, 1], hidden=True)
+        arrow = dict(self.entry, kind="arrow", planeId="plane", points=[[0, 0, 0], [1, 0, 0]])
+        items = [dict(self.entry, hidden=True), arrow, dict(arrow, hidden=False)]
+        self.store.exchange(self.path, dict(before, items=items, planes=[ref]))
+        saved = ReviewStore([]).exchange(self.path, {})
+        self.assertEqual((saved["items"], saved["planes"]), (items, [ref]))
+        for value in (1, "true", None):
+            with self.assertRaises(ValueError):
+                self.store.exchange(self.path, dict(saved, items=[dict(arrow, hidden=value)]))
+            with self.assertRaises(ValueError):
+                self.store.exchange(self.path, dict(saved, planes=[dict(ref, hidden=value)]))
+        self.assertEqual(self.store.exchange(self.path, {}), saved)
+
     def test_old_point_becomes_independent_without_rewriting_on_load(self):
         plane = dict(id="p", part="支座", origin=[0, 0, 0], normal=[0, 0, 1])
         old = dict(self.entry, pointId="a", planeId="p")

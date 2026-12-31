@@ -1,3 +1,5 @@
+import { strokePaths } from "./review_ink.js";
+
 // Canvas coordinates stay in CSS pixels. The PNG and viewport share this layout.
 export const palette = ["#D14B30", "#1167B2", "#08786B", "#7C45B5"];
 export const labels = { note: "文字", pen: "画笔", arrow: "箭头" };
@@ -42,15 +44,9 @@ function badge(ctx, n, x, y, color) {
 function stroke(ctx, pts, color, arrow) {
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.beginPath();
-  for (const [x, y] of pts) ctx.lineTo(x, y);
-  if (arrow) {
-    const [[a, b], [x, y]] = pts,
-      theta = Math.atan2(y - b, x - a);
-    const size = Math.min(16, Math.hypot(x - a, y - b) * 0.4);
-    for (const angle of [theta - 0.5, theta + 0.5]) {
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - size * Math.cos(angle), y - size * Math.sin(angle));
-    }
+  for (const path of strokePaths(pts, arrow)) {
+    ctx.moveTo(...path[0]);
+    for (let i = 1; i < path.length; i++) ctx.lineTo(...path[i]);
   }
   ctx.strokeStyle = "#ffffffcf";
   ctx.lineWidth = 5;
@@ -60,7 +56,7 @@ function stroke(ctx, pts, color, arrow) {
   ctx.stroke();
 }
 
-export function trace(ctx, points, pen, color) {
+function trace(ctx, points, pen, color) {
   stroke(ctx, points, palette[color], pen === "arrow");
 }
 
@@ -145,45 +141,25 @@ export function layout(
     pins = [];
   const top = 76;
   marks.forEach((mark, index) => {
-    const { point, reason, stroke: projected } = project(mark);
+    if (!mark) return;
+    const { point, reason, stroke: projected, visible } = project(mark);
     const color = palette[mark.color],
       n = index + 1;
+    if (projected) {
+      for (const points of strokePaths(projected, mark.kind === "arrow"))
+        paths.push({ index, points, visible });
+    }
     if (reason) {
       extra.push({ n, mark, reason });
       return;
     }
     const [x, y] = point;
-    if (mark.kind !== "note") {
-      const scale = Math.min(width, height);
-      const pts = projected || mark.points.slice(1).map(([a, b]) => [x + a * scale, y + b * scale]);
-      if (!projected) {
-        if (mark.kind === "arrow") pts.push(point);
-        else pts.unshift(point);
-      }
-      paths.push({ index, points: pts });
-      if (focus === index) {
-        ctx.save();
-        ctx.shadowBlur = 7;
-        ctx.shadowColor = "#006aaf";
-      }
-      stroke(ctx, pts, color, mark.kind === "arrow");
-      if (focus === index) {
-        ctx.restore();
-        ctx.save();
-        ctx.fillStyle = "white";
-        ctx.strokeStyle = "#006aaf";
-        ctx.lineWidth = 2;
-        for (const q of [pts[0], pts.at(-1)]) {
-          ctx.beginPath();
-          ctx.arc(...q, 5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-      if (capture && pts.some(([a, b]) => a < 0 || a > width || b < 0 || b > height))
+    if (projected) {
+      const covered = mark.text && !visible(point);
+      if (capture && covered) extra.push({ n, mark, reason: "锚点被模型遮挡" });
+      else if (capture && projected.some(([a, b]) => a < 0 || a > width || b < 0 || b > height))
         extra.push({ n, mark, reason: "笔迹超出视野" });
-      if (!mark.text) return;
+      if (!mark.text || covered) return;
     }
     const b = place(ctx, mark, point, width, height, [...boxes, ...reserved], index === drag, top);
     const crowded =

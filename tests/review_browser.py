@@ -206,9 +206,10 @@ def exercise(page, folder, model, url):
     print("Review, history, reload, image copy, blocked permission and retry checks passed.")
 
 
-def run(folder):
-    model = folder / "直线滑台.py"
-    shutil.copyfile(ROOT / "examples/carriage.py", model)
+def run(folder, check=exercise, model=None):
+    if model is None:
+        model = folder / "直线滑台.py"
+        shutil.copyfile(ROOT / "examples/carriage.py", model)
     child = subprocess.Popen(
         [
             sys.argv[1] if len(sys.argv) > 1 else sys.executable,
@@ -230,7 +231,7 @@ def run(folder):
             )
             page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="zh-CN")
             try:
-                exercise(page, folder, model, url)
+                check(page, folder, model, url)
                 page.locator("#more").click()
                 page.locator("#stop").click()
                 child.wait(10)

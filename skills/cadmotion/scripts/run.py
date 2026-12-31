@@ -265,6 +265,7 @@ class AppHandler(BaseHTTPRequestHandler):
             "/review_planes.js",
             "/review.js",
             "/review_draw.js",
+            "/review_ink.js",
             "/review_copy.js",
             "/review.css",
             "/style.css",

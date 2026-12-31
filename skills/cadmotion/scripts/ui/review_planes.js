@@ -1,4 +1,4 @@
-import { Vector3, Raycaster, Vector2, Plane } from "./three.js";
+import { Vector3, Raycaster, Vector2, Plane, Matrix4 } from "./three.js";
 
 const V = (a) => new Vector3().fromArray(a);
 const measure = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -26,26 +26,66 @@ export function planeTools(view, canvas) {
   function getPart(plane) {
     return plane.part ? view.parts().find((p) => p.name === plane.part) : null;
   }
-  function projector(w, h) {
+  function projector(w, h, refs = []) {
     const parts = new Map(view.parts().map((p) => [p.name, p]));
-    return (mark) => {
+    const planes = new Map(refs.map((p) => [p.id, p]));
+    camera.updateMatrixWorld();
+    const projection = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const inverse = projection.clone().invert();
+    const rect = view.viewport.getBoundingClientRect();
+    const screen = (p) => [((1 + p.x) * w) / 2, ((1 - p.y) * h) / 2];
+    const cache = new WeakMap();
+    return function project(mark, ref = planes.get(mark.planeId)) {
+      if (cache.has(mark)) return cache.get(mark);
       const a = mark.points[0];
-      if (!mark.planeId && !mark.pointId && !mark.part) return { point: [w * a[0], h * a[1]] };
+      const legacy = !mark.planeId && !mark.pointId && !mark.part;
       const part = parts.get(mark.part);
       if (mark.part && !part) return { reason: "零件已更名或移除" };
       if (part && !part.visible) return { reason: "零件已隐藏" };
       const world = (at) => (part ? V(at).applyMatrix4(part.node.matrix) : V(at));
-      const pt = world(a);
-      if (part && view.clipped(pt)) return { reason: "锚点已被剖切" };
-      pt.project(camera);
-      if (Math.max(Math.abs(pt.x), Math.abs(pt.y), Math.abs(pt.z)) > 1.00001)
-        return { reason: "锚点在视野外" };
-      const screen = (v) => [(v.x + 1) * w * 0.5, (1 - v.y) * h * 0.5];
-      const point = screen(pt);
-      if (!mark.planeId || mark.kind === "note") return { point };
-      const stroke = mark.points.map((p) => screen(world(p).project(camera)));
-      if (mark.kind === "arrow") stroke.reverse();
-      return { point, stroke };
+      const anchor = legacy ? view.target() : world(a);
+      const pt = anchor.clone().applyMatrix4(projection);
+      const point = legacy ? [w * a[0], h * a[1]] : screen(pt);
+      const data = { point };
+      if (part && view.clipped(anchor)) data.reason = "锚点已被剖切";
+      else if (Math.max(Math.abs(pt.x), Math.abs(pt.y), Math.abs(pt.z)) > 1.00001)
+        data.reason = "锚点在视野外";
+      if (mark.kind === "note" && data.reason) return { reason: data.reason };
+      if (mark.kind !== "note") {
+        // Even when its anchor is behind a solid or offscreen, part of a stroke may still be visible.
+        if (ref) {
+          const transform = part ? projection.clone().multiply(part.node.matrix) : projection;
+          const plane = new Plane()
+            .setFromNormalAndCoplanarPoint(V(ref.normal), V(ref.origin))
+            .applyMatrix4(transform);
+          const n = plane.normal;
+          if (Math.abs(n.z) < 1e-6) return { reason: "参考平面侧向视图" };
+          data.depth = (x, y) =>
+            -(n.x * ((2 * x) / w - 1) + n.y * (1 - (2 * y) / h) + plane.constant) / n.z;
+          data.stroke = mark.points.map((p) => screen(V(p).applyMatrix4(transform)));
+        } else {
+          // Older reviews store screen offsets only. Use a view-parallel plane at the anchor depth.
+          const scale = Math.min(w, h);
+          data.depth = () => pt.z;
+          data.stroke = [
+            point,
+            ...mark.points.slice(1).map(([x, y]) => [point[0] + x * scale, point[1] + y * scale]),
+          ];
+        }
+        if (mark.kind === "arrow") data.stroke.reverse();
+        data.visible = ([x, y]) => {
+          const z = data.depth(x, y);
+          if (
+            Math.abs(z) > 1 ||
+            view.clipped(new Vector3((2 * x) / w - 1, 1 - (2 * y) / h, z).applyMatrix4(inverse))
+          )
+            return false;
+          const hit = view.hitAt(x + rect.left, y + rect.top);
+          return !hit || z <= hit.point.clone().applyMatrix4(projection).z + 1e-6;
+        };
+      }
+      cache.set(mark, data);
+      return data;
     };
   }
   function hit(pos) {
@@ -89,6 +129,7 @@ export function planeTools(view, canvas) {
     if (!n) return null;
     const matches = planes.filter(
       (p) =>
+        !p.hidden &&
         p.part === picked.part.name &&
         Math.abs(V(p.normal).dot(n)) > 0.99999 &&
         Math.abs(V(p.normal).dot(at.clone().sub(V(p.origin)))) < 1e-4,
@@ -153,7 +194,8 @@ function nearSegment(p, a, b) {
   const x = b[0] - a[0],
     y = b[1] - a[1],
     t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1)));
-  return measure(p, [a[0] + x * t, a[1] + y * t]) <= 7;
+  const closest = [a[0] + x * t, a[1] + y * t];
+  return measure(p, closest) <= 7 ? closest : null;
 }
 export function hitMark(pos, boxes, paths) {
   const [x, y] = pos;
@@ -162,9 +204,11 @@ export function hitMark(pos, boxes, paths) {
     if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return { index: b.index, box: b };
   }
   for (let i = paths.length - 1; i >= 0; i--) {
-    const { index, points } = paths[i];
-    for (let j = 1; j < points.length; j++)
-      if (nearSegment(pos, points[j - 1], points[j])) return { index };
+    const { index, points, visible } = paths[i];
+    for (let j = 1; j < points.length; j++) {
+      const closest = nearSegment(pos, points[j - 1], points[j]);
+      if (closest && (!visible || visible(closest))) return { index };
+    }
   }
   return null;
 }

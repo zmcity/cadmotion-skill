@@ -32,7 +32,7 @@ def validate(items):
     if not isinstance(items, list) or len(items) > 200:
         raise ValueError("批注列表格式错误或超过 200 条")
     for item in items:
-        if not isinstance(item, dict) or set(item) - {"ruler", "planeId", "pointId"} != {
+        if not isinstance(item, dict) or set(item) - {"ruler", "planeId", "pointId", "hidden"} != {
             "part",
             "points",
             "color",
@@ -41,6 +41,8 @@ def validate(items):
             "offset",
         }:
             raise ValueError("无效的批注字段")
+        if type(item.get("hidden", False)) is not bool:
+            raise ValueError("批注显隐设置无效")
         kind, label, part = item["kind"], item["text"], item["part"]
         if "ruler" in item and (
             not valid_display(item["ruler"]) or set(item["ruler"]) != {"id", "fields"}
@@ -90,7 +92,8 @@ def validate_planes(planes, items):
     for p in planes:
         if (
             not isinstance(p, dict)
-            or set(p) != {"id", "part", "origin", "normal"}
+            or set(p) - {"hidden"} != {"id", "part", "origin", "normal"}
+            or type(p.get("hidden", False)) is not bool
             or not ident(p["id"])
             or p["id"] in by_id
             or not vec(p["origin"])

@@ -255,6 +255,8 @@
   }
 }
 #reviewList strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -294,6 +296,30 @@
 }
 #reviewList button:hover {
   background: #dcebef;
+}
+#reviewList .reviewEye {
+  flex: none;
+  margin-left: auto;
+  width: 27px;
+  height: 26px;
+  padding: 0;
+  color: #215967;
+  background: transparent;
+}
+#reviewList .reviewEye:hover:enabled {
+  color: var(--green);
+  background: var(--tone);
+}
+#reviewList .reviewEye[aria-pressed="false"] {
+  color: var(--sub);
+  background: var(--gray);
+}
+#reviewList .mutedMark .body,
+#reviewList .mutedMark strong {
+  color: var(--sub);
+}
+#reviewList .mutedMark b {
+  background: #8494a2;
 }
 #reviewList .removeMark {
   margin-left: auto;

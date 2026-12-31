@@ -1,5 +1,6 @@
 import { planeTools, hitMark } from "./review_planes.js";
-import { palette, labels, layout, trace, snapshot } from "./review_draw.js";
+import { palette, labels, layout, snapshot } from "./review_draw.js";
+import { createInk } from "./review_ink.js";
 import { createCapture } from "./review_copy.js";
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,9 @@ const button = (text, fn, cls = "") => {
 export function createReview(view) {
   const planes = planeTools(view, canvas);
   const { projector } = planes;
+  const renderInk = createInk(view, palette);
+  let frameMarks = [],
+    frameProject;
   let chosen = -1,
     activePlane = null,
     paths = [],
@@ -100,7 +104,7 @@ export function createReview(view) {
   }
   function apply(state) {
     Object.assign(file, state);
-    if (!file.planes.some((p) => p.id === activePlane)) activePlane = null;
+    if (!file.planes.some((p) => p.id === activePlane && !p.hidden)) activePlane = null;
     chosen = -1;
     file.dirty = true;
     relocate = -1;
@@ -210,7 +214,8 @@ export function createReview(view) {
   }
   function focusMark(index, scroll = true) {
     chosen = index;
-    activePlane = file.items[index]?.planeId || null;
+    const plane = file.planes.find((p) => p.id === file.items[index]?.planeId);
+    activePlane = plane && !plane.hidden ? plane.id : null;
     highlight();
     if (scroll) cards.get(index)?.scrollIntoView({ block: "nearest" });
   }
@@ -219,6 +224,38 @@ export function createReview(view) {
     activePlane = id;
     highlight();
     if (innerWidth <= 855) $("right").classList.remove("extended");
+  }
+  function reviewEye(item, i, plane = false, inherited = false) {
+    const kind = plane ? "参考平面" : "批注";
+    const visible = !item.hidden && !inherited;
+    const eye = button(
+      "",
+      () => {
+        const scroll = $("right").scrollTop;
+        const next = (plane ? file.planes : file.items).slice();
+        next[i] = { ...item, hidden: !item.hidden };
+        if (plane) commit(file.items, next);
+        else commit(next);
+        $("right").scrollTop = scroll;
+        const restored = plane
+          ? $("reviewList").querySelectorAll(".planeEye")[i]
+          : cards.get(i)?.querySelector(".markEye");
+        restored?.focus({ preventScroll: true });
+      },
+      "reviewEye " + (plane ? "planeEye" : "markEye"),
+    );
+    eye.disabled = inherited;
+    eye.innerHTML = view.icon(visible ? "eye" : "off", 16);
+    eye.title = inherited ? "请先显示所属参考平面" : (visible ? "隐藏" : "显示") + kind + " " + (i + 1);
+    eye.setAttribute("aria-label", eye.title);
+    eye.setAttribute("aria-pressed", visible);
+    return eye;
+  }
+  const hiddenPlanes = new Set();
+  const isVisible = (mark) => !mark.hidden && !hiddenPlanes.has(mark.planeId);
+  // Keep original indices for selection, undo and screenshot numbering.
+  function visibleMarks(items) {
+    return items.map((m) => (isVisible(m) ? view.ruler.annotate(m) : null));
   }
   function refresh() {
     const n = file.items.length;
@@ -259,7 +296,9 @@ export function createReview(view) {
         (ref.part || "视图") +
         " · 法向 " +
         ref.normal.map((n) => +n.toFixed(3)).join(", ");
-      line.append(name);
+      root.classList.toggle("mutedPlane", !!ref.hidden);
+      name.disabled = !!ref.hidden;
+      line.append(name, reviewEye(ref, i, true));
       if (!file.items.some((m) => m.planeId === ref.id) && !pending) {
         line.append(
           button(
@@ -350,6 +389,9 @@ export function createReview(view) {
         badge,
         document.createTextNode(m.planeId || m.pointId ? labels[m.kind] : m.part || "画板"),
       );
+      const inherited = hiddenPlanes.has(m.planeId);
+      card.classList.toggle("mutedMark", !!m.hidden || inherited);
+      title.append(reviewEye(m, i, false, inherited));
       card.append(title);
       const content = document.createElement("div");
       content.className = "body";
@@ -399,8 +441,10 @@ export function createReview(view) {
   function syncVisibility() {
     view.setLayerEye("reviewVisible", "批注", shown, file.loaded);
     // Keep the input surface active for new strokes while existing marks are hidden.
-    canvas.hidden = !editing && (!file.items.length || !shown);
-    if (!shown) {
+    hiddenPlanes.clear();
+    for (const plane of file.planes) if (plane.hidden) hiddenPlanes.add(plane.id);
+    canvas.hidden = !editing && (!shown || !file.items.some(isVisible));
+    if (!shown || canvas.hidden) {
       panels = [];
       paths = [];
       planeMarkers = [];
@@ -438,8 +482,37 @@ export function createReview(view) {
     if (!file.loaded) load(file);
   }
 
+  function draftStroke() {
+    if (!gesture?.pts) return null;
+    const arrow = mode === "arrow";
+    const pts = arrow ? gesture.pts.slice().reverse() : gesture.pts;
+    const ref =
+      file.planes.find((p) => p.id === activePlane) ||
+      planes.planeAt(pts[0], file.planes, null) ||
+      planes.create(pts[0]);
+    try {
+      const points = planes.onPlane(ref, pts);
+      return { mark: { kind: mode, part: ref.part, planeId: ref.id, points, color }, plane: ref };
+    } catch {
+      // A hidden or edge-on drawing plane is reported by the commit handler on release.
+      return null;
+    }
+  }
+  function update() {
+    updateHover();
+    if (!file || canvas.hidden) {
+      frameMarks = [];
+      frameProject = null;
+      return renderInk([]);
+    }
+    frameProject = projector(canvas.clientWidth, canvas.clientHeight, file.planes);
+    frameMarks = visibleMarks(file.items);
+    if (gesture?.move && isVisible(gesture.move))
+      frameMarks[gesture.index] = view.ruler.annotate(gesture.move);
+    renderInk(shown ? frameMarks : [], frameProject, editing ? chosen : -1, draftStroke());
+  }
   function draw() {
-    if (!file || canvas.hidden) return;
+    if (!file || canvas.hidden || !frameProject) return;
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     const scale = Math.min(devicePixelRatio || 1, 2);
@@ -449,20 +522,18 @@ export function createReview(view) {
     }
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const marks = file.items.slice();
-    if (gesture?.move) marks[gesture.index] = gesture.move;
-    const shownMarks = marks.map(view.ruler.annotate);
     if (editing)
-      shownMarks.forEach((mark, i) => {
+      file.items.forEach((raw, i) => {
+        const mark = frameMarks[i] || view.ruler.annotate(raw);
         if (!mark.ruler) return;
         const body = cards.get(i)?.querySelector(".body");
         const text = mark.text || labels[mark.kind];
         if (body && body.textContent !== text) body.textContent = text;
       });
-    const project = projector(w, h);
+    const project = frameProject;
     const plane = file.planes.find((p) => p.id === activePlane);
-    if (shown && editing && plane) planes.guide(ctx, plane, w, h);
-    const drawing = layout(ctx, shown ? shownMarks : [], project, w, h, {
+    if (shown && editing && plane && !plane.hidden) planes.guide(ctx, plane, w, h);
+    const drawing = layout(ctx, shown ? frameMarks : [], project, w, h, {
       drag: gesture?.index,
       focus: editing ? chosen : -1,
       reserved: view.ruler.reserved(),
@@ -472,6 +543,7 @@ export function createReview(view) {
     planeMarkers = [];
     if (shown && editing && mode === "select") {
       for (const [i, ref] of file.planes.entries()) {
+        if (ref.hidden) continue;
         const pt = project({
           part: ref.part,
           planeId: ref.id,
@@ -502,7 +574,6 @@ export function createReview(view) {
         ctx.restore();
       }
     }
-    if (gesture?.pts) trace(ctx, gesture.pts, mode, color);
     if (pending) {
       const p = projector(w, h)(pending.mark).point;
       if (p) {
@@ -600,7 +671,7 @@ export function createReview(view) {
     invalidate();
   }
   // Resolve only the last pointer position per frame, including after the CAD index arrives.
-  function update() {
+  function updateHover() {
     if (!planePointer) return;
     if (!view.ready() || !file?.loaded) return clearHover();
     const { clientX, clientY } = planePointer;
@@ -721,7 +792,7 @@ export function createReview(view) {
           ref = planes.create(end);
         const w = canvas.clientWidth,
           h = canvas.clientHeight,
-          projected = projector(w, h)(item);
+          projected = projector(w, h, file.planes)(item);
         const coords = projected.stroke;
         if (item.planeId && !coords) throw Error("请先显示原笔迹并将它移入视野");
         const offsets = coords
@@ -767,12 +838,18 @@ export function createReview(view) {
     if (!file?.loaded) return;
     if (!view.ready()) return note("请等待设计构建成功后再截图");
     if (gesture) return note("请先完成当前笔迹");
-    const marks = file.items.map(view.ruler.annotate);
+    const marks = visibleMarks(file.items);
     await capture.copy(() => {
       const { clientWidth: w, clientHeight: h } = view.viewport;
       camera.updateMatrixWorld();
-      return snapshot(view, marks, projector(w, h));
-    }, marks.length);
+      const project = projector(w, h, file.planes);
+      renderInk(marks, project);
+      try {
+        return snapshot(view, marks, project);
+      } finally {
+        invalidate();
+      }
+    }, marks.filter(Boolean).length);
     $("capture").disabled = !file?.loaded || capture.busy;
   };
   function canLeave() {
@@ -787,6 +864,7 @@ export function createReview(view) {
   function key(e) {
     if (!editing) return false;
     if (e.target.matches("input,select,textarea") || $("dialog").open) return true;
+    if (e.key === "Enter" && e.target.matches(".reviewEye")) return true;
     if (mode === "select" && chosen >= 0 && (e.key === "Delete" || e.key === "Enter") && !gesture) {
       e.preventDefault();
       if (e.key === "Delete") change(chosen, null);
