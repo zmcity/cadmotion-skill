@@ -32,7 +32,7 @@ def validate(items):
     if not isinstance(items, list) or len(items) > 200:
         raise ValueError("批注列表格式错误或超过 200 条")
     for item in items:
-        if not isinstance(item, dict) or set(item) - {"ruler"} != {
+        if not isinstance(item, dict) or set(item) - {"ruler", "planeId", "pointId"} != {
             "part",
             "points",
             "color",
@@ -69,6 +69,57 @@ def validate(items):
         ):
             raise ValueError("无效的批注形状")
     return items
+
+
+def validate_planes(planes, items):
+    """Marks without a planeId are legacy screen-relative annotations."""
+
+    def vec(p):
+        return (
+            isinstance(p, list)
+            and len(p) == 3
+            and all(type(v) in (int, float) and abs(v) < 1e12 for v in p)
+        )
+
+    def ident(s):
+        return isinstance(s, str) and 0 < len(s) <= 64
+
+    if not isinstance(planes, list) or len(planes) > 400:
+        raise ValueError("参考平面数量无效")
+    by_id = {}
+    for p in planes:
+        if (
+            not isinstance(p, dict)
+            or set(p) != {"id", "part", "origin", "normal"}
+            or not ident(p["id"])
+            or p["id"] in by_id
+            or not vec(p["origin"])
+            or not vec(p["normal"])
+            or abs(math.hypot(*p["normal"]) - 1) > 1e-6
+            or (p["part"] is not None and not isinstance(p["part"], str))
+        ):
+            raise ValueError("参考平面格式无效")
+        by_id[p["id"]] = p
+    points = {}
+    for item in items:
+        if "planeId" not in item and "pointId" not in item:
+            continue
+        if not ident(item.get("planeId")) or item["planeId"] not in by_id:
+            raise ValueError("缺少参考平面")
+        p = by_id[item["planeId"]]
+        if item["part"] != p["part"] or any(
+            abs(sum((x - y) * n for x, y, n in zip(pt, p["origin"], p["normal"]))) > 1e-4
+            for pt in item["points"]
+        ):
+            raise ValueError("批注坐标不在对应的参考平面上")
+        if item["kind"] == "note":
+            key = item.get("pointId")
+            ref = (p["id"], item["points"][0])
+            if not ident(key) or points.setdefault(key, ref) != ref:
+                raise ValueError("无效的参考点")
+        elif "pointId" in item:
+            raise ValueError("笔迹应附着于平面")
+    return planes
 
 
 def validate_rulers(items):
@@ -124,6 +175,50 @@ def validate_rulers(items):
     return items
 
 
+def validate_tree(items):
+    """Each entry is keyed by group, by (group, body), or by unique object name."""
+
+    def name(s):
+        return isinstance(s, str) and 0 < len(s.strip()) <= 1024
+
+    if not isinstance(items, list) or len(items) > 10000:
+        raise ValueError("分类记录数量无效")
+    seen = set()
+    for entry in items:
+        if not isinstance(entry, dict) or not {"key", "tags"} <= set(entry) <= {
+            "key",
+            "tags",
+            "path",
+        }:
+            raise ValueError("无效的分类记录")
+        key, tags = entry["key"], entry["tags"]
+        if (
+            not isinstance(key, list)
+            or len(key) not in (2, 3)
+            or not all(map(name, key))
+            or (key[0], len(key)) not in {("group", 2), ("body", 3), ("object", 2)}
+            or tuple(key) in seen
+        ):
+            raise ValueError("无效或重复的分类名称")
+        seen.add(tuple(key))
+        if (
+            not isinstance(tags, list)
+            or len(tags) > 100
+            or not all(name(t) and len(t) <= 80 for t in tags)
+        ):
+            raise ValueError("无效的标签")
+        if "path" in entry:
+            path = entry["path"]
+            if (
+                key[0] != "object"
+                or not isinstance(path, list)
+                or len(path) != 2
+                or not all(map(name, path))
+            ):
+                raise ValueError("对象的组与主体名称无效")
+    return items
+
+
 class ReviewStore:
     def __init__(self, demos, *, suffix=".cadmotion.json", version=FORMAT, validator=validate):
         self.suffix, self.version, self.validator = suffix, version, validator
@@ -139,29 +234,34 @@ class ReviewStore:
             raw = self.samples[path]
         else:
             if sidecar.is_symlink():
-                raise ValueError("批注文件是符号链接，已停止读写")
+                raise ValueError("记录文件是符号链接，已停止读写")
             try:
                 with sidecar.open("rb") as f:
                     raw = f.read(MAX_BYTES + 1)
             except FileNotFoundError:
                 raw = b""
         if len(raw) > MAX_BYTES:
-            raise ValueError("批注文件过大")
+            raise ValueError("记录文件过大")
+        extra = {}
         if raw:
             doc = json.loads(raw)
             if not isinstance(doc, dict) or doc.get("format") != self.version:
                 raise ValueError("已有同名文件格式不符，已保留原文件")
             items = self.validator(doc.get("items"))
+            if self.version == FORMAT:
+                extra["planes"] = validate_planes(doc.get("planes", []), items)
         else:
             items = []
         version = hashlib.sha256(raw).hexdigest()
         if "items" not in request:
-            return dict(version=version, items=items, demo=demo)
+            return dict(version=version, items=items, demo=demo, **extra)
         if version != request.get("version"):
-            raise ValueError("批注已在其他窗口修改。请先截图保留当前内容，再刷新加载最新版本。")
+            raise ValueError("记录已在其他窗口修改，请先保留当前内容，再刷新加载最新版本。")
         items = self.validator(request["items"])
+        if self.version == FORMAT:
+            extra["planes"] = validate_planes(request.get("planes", extra.get("planes", [])), items)
         raw = json.dumps(
-            dict(format=self.version, items=items),
+            dict(format=self.version, items=items, **extra),
             ensure_ascii=False,
             separators=(",", ":"),
             allow_nan=False,

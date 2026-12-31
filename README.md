@@ -32,6 +32,12 @@ Windows x64 桌面应用内置 Python 和 build123d。绘图窗口直接由 Elec
 
 ## 批注与截图
 
+模型树只展示「组 → 主体 → 对象」。点每层右侧的眼睛切换可见性，点名称折叠或展开。右键行名可编辑本级标签。对象可改组和主体。用树外的「标签」面板跨组显示或隐藏全部匹配对象。部分显示时点击隐藏全部，Shift+点击全部显示。详见[装配分类](skills/cadmotion/references/modeling.md)。
+
+批注模式中按 **V** 点选文字、引线、笔迹、箭头或参考平面。右侧按平面、参考点和批注组织。选中已有平面后可以继续画，笔迹和箭头随模型转动，文字始终朝向用户。
+
+![三级模型树、独立标签和共享参考平面的批注](docs/assembly-review.png)
+
 把模型转到想讨论的角度，按 **A** 或点击「批注」。点选零件表面写下意见，拖动文字卡片排版，也可以用画笔圈出细节、用箭头指向修改位置。点击「完成批注」后，锚点跟随零件移动，文字始终水平朝向屏幕。
 
 ![直线滑台的批注示例，三条定位文字、一处圈画和一个箭头](docs/review.png)
@@ -116,6 +122,8 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 详见[环境与预览](skills/cadmotion/references/environment.md)、[建模与装配](skills/cadmotion/references/modeling.md)和[验证与交付](skills/cadmotion/references/validation.md)。
 
 ## 开发验证
+
+`python -B tests/assembly_browser.py <CAD解释器路径>` 使用 Edge 和 Playwright 验证三级显隐、标签继承、参考平面复用和批注选取。
 
 `python -B tests/ruler.py` 覆盖六种点线面组合、圆心与圆弧、装配运动、网格与保存格式。用带 Playwright 的解释器运行 `python -B tests/ruler_browser.py <CAD解释器路径>` 验证吸附、显示开关、批注关联、移动更新与剪贴板图像。
 

@@ -49,6 +49,7 @@ def run():
         )
         o, m = model(f)
         assert abs(o[0].center().X - 1) < 0.001 and abs(o[1].center().X - 21) < 0.001
+        assert all(part["group"] == "two" and part["body"] == "默认主体" for part in m)
         I = np.eye(4)
         T = I.copy()
         T[0, 3] = -15
@@ -78,6 +79,22 @@ def run():
         b.export_stl(o[0], out)
         o, m = model(out)
         assert m[0]["nv"] > 0 and m[0]["kind"] == "mesh"
+        write(
+            f,
+            'top=Compound(children=[Box(2,3,4)],label="上壳")\nassembly=Compound(children=[top],label="发动机")',
+        )
+        _, m = model(f)
+        assert (m[0]["group"], m[0]["body"]) == ("发动机", "上壳")
+        write(
+            f,
+            'show(Box(2,3,4),name="盖板",group="发动机",body="上壳",group_tags="动力",body_tags=["壳体"],tags=["试配","试配"])',
+        )
+        _, m = model(f)
+        assert [m[0][k] for k in ("group_tags", "body_tags", "tags")] == [
+            ["动力"],
+            ["壳体"],
+            ["试配"],
+        ]
         print("UNIT OK")
 
 

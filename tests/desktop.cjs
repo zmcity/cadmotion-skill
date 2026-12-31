@@ -71,6 +71,31 @@ async function main() {
   assert.ok(!fs.existsSync(path.join(out, "cancel.png")));
   await session(["--preview"], async (p, a) => {
     await p.waitForSelector('#count:text-is("5")', { timeout: 48000 });
+    await p.waitForSelector(".groupRow .bodyRow .node");
+    assert.equal(await p.locator("#tree > .groupRow").count(), 2);
+    const first = p.locator(".groupRow").first();
+    await first.locator(".groupEye").click();
+    assert.equal(await p.locator(".node.off").count(), 3);
+    await first.locator(".groupEye").click();
+    await p.click("#tagToggle");
+    const matched = p.locator(".tagRow").filter({ hasText: "滑动配合" }).locator(".tagEye");
+    await matched.click();
+    assert.equal(await p.locator(".node.off").count(), 3);
+    await matched.click();
+    await p.click("#reviewToggle");
+    await p.click("[data-tool=plane]");
+    await p.mouse.click(605, 340);
+    await p.waitForSelector(".planeRoot");
+    await p.click("[data-tool=pen]");
+    await p.mouse.move(578, 329);
+    await p.mouse.down();
+    await p.mouse.move(674, 339, { steps: 5 });
+    await p.mouse.up();
+    await p.click("[data-tool=select]");
+    await p.mouse.click(623, 334);
+    await p.waitForSelector("#reviewList article.focus");
+    await p.click("#reviewDone");
+    console.log("PASS group and tag visibility, reference plane and annotation pick");
     const downloads = [];
     p.on("download", (d) => downloads.push(d.suggestedFilename()));
     // Use the real isolated preload and IPC. Replace only the last OS write during tests.

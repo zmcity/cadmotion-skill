@@ -23,18 +23,40 @@ def plate(x, y, z, dx, dy, radius):
     return stock
 
 
-show(Pos(0, 0, -3) * plate(110, 52, 6, 48, 21, 2.2), name="底板", color="#425974")
+show(
+    Pos(0, 0, -3) * plate(110, 52, 6, 48, 21, 2.2),
+    name="底板",
+    color="#425974",
+    group="固定机构",
+    body="底座",
+    group_tags=["固定件"],
+    tags=["安装面"],
+)
 for side, label in [(-1, "前导轨"), (1, "后导轨")]:
-    show(Pos(0, side * (15 + gap), 4) * Box(96, 6, 8), name=label, color="#83a8c4")
+    show(
+        Pos(0, side * (15 + gap), 4) * Box(96, 6, 8),
+        name=label,
+        color="#83a8c4",
+        group="固定机构",
+        body="导轨副",
+        body_tags=["滑动配合"],
+    )
 show(
     Pos(-stroke / 2, 0, 5) * Box(26, 24, 10),
     name="滑块",
+    group="移动机构",
+    body="滑座",
+    group_tags=["运动件"],
+    tags=["滑动配合"],
     color="#048e84",
     motion=slide((1, 0, 0), travel),
 )
 show(
     Pos(-stroke / 2, 0, 12.5) * plate(36, 36, 5, 12, 14, 1.7),
     name="工作台",
+    group="移动机构",
+    body="台面",
+    tags=["安装面"],
     color="#f29842",
     parent="滑块",
 )

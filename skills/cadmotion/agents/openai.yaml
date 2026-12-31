@@ -1,4 +1,4 @@
 interface:
   display_name: "CadMotion"
-  short_description: "实时预览三维装配，智能吸附点线面测距，绘制剖面并批注设计"
-  default_prompt: "用 $cadmotion 打开三维预览，启用智能量尺，测量孔距并分别显示直线和 XYZ 距离。"
+  short_description: "管理三级装配树与标签显隐，实时测量、点选批注和绘制平面标记"
+  default_prompt: "用 $cadmotion 打开三维装配，按组、主体和对象整理模型，并在选定平面上标记修改建议。"

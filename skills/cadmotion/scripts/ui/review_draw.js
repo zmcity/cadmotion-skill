@@ -137,14 +137,15 @@ export function layout(
   project,
   width,
   height,
-  { capture = false, drag = -1, reserved = [] } = {},
+  { capture = false, drag = -1, reserved = [], focus = -1 } = {},
 ) {
   const boxes = [],
     extra = [],
+    paths = [],
     pins = [];
   const top = 76;
   marks.forEach((mark, index) => {
-    const { point, reason } = project(mark);
+    const { point, reason, stroke: projected } = project(mark);
     const color = palette[mark.color],
       n = index + 1;
     if (reason) {
@@ -154,10 +155,32 @@ export function layout(
     const [x, y] = point;
     if (mark.kind !== "note") {
       const scale = Math.min(width, height);
-      const pts = mark.points.slice(1).map(([a, b]) => [x + a * scale, y + b * scale]);
-      if (mark.kind === "arrow") pts.push(point);
-      else pts.unshift(point);
+      const pts = projected || mark.points.slice(1).map(([a, b]) => [x + a * scale, y + b * scale]);
+      if (!projected) {
+        if (mark.kind === "arrow") pts.push(point);
+        else pts.unshift(point);
+      }
+      paths.push({ index, points: pts });
+      if (focus === index) {
+        ctx.save();
+        ctx.shadowBlur = 7;
+        ctx.shadowColor = "#006aaf";
+      }
       stroke(ctx, pts, color, mark.kind === "arrow");
+      if (focus === index) {
+        ctx.restore();
+        ctx.save();
+        ctx.fillStyle = "white";
+        ctx.strokeStyle = "#006aaf";
+        ctx.lineWidth = 2;
+        for (const q of [pts[0], pts.at(-1)]) {
+          ctx.beginPath();
+          ctx.arc(...q, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (capture && pts.some(([a, b]) => a < 0 || a > width || b < 0 || b > height))
         extra.push({ n, mark, reason: "笔迹超出视野" });
       if (!mark.text) return;
@@ -174,6 +197,7 @@ export function layout(
     boxes.push(b);
     const bx = clamp(x, b.x, b.x + b.w),
       by = clamp(y, b.y, b.y + b.h);
+    paths.push({ index, points: [point, [bx, by]] });
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(bx, by);
@@ -209,7 +233,26 @@ export function layout(
       h: 24,
       compact: true,
     }));
-  return { boxes: [...boxes, ...compact], extra };
+  const allBoxes = [...boxes, ...compact];
+  if (focus >= 0) {
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#0075be";
+    for (const b of allBoxes)
+      if (b.index === focus) {
+        ctx.beginPath();
+        ctx.roundRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6, 10);
+        ctx.stroke();
+      }
+    for (const p of pins)
+      if (p.n === focus + 1) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    ctx.restore();
+  }
+  return { boxes: allBoxes, paths, extra };
 }
 
 function appendix(ctx, extra, width, measureOnly = false) {
@@ -236,7 +279,24 @@ function appendix(ctx, extra, width, measureOnly = false) {
         ctx.fillText(t, 50, y + 22 + 20 * i);
       });
       if (mark.kind !== "note") {
-        const pts = mark.points.slice(1).map(([x, y]) => [x, y]);
+        // Hidden plane strokes still need a legible thumbnail, even when edge-on.
+        const axes = [0, 1, 2]
+          .map((i) => ({
+            i,
+            span: Math.max(...mark.points.map((p) => p[i])) - Math.min(...mark.points.map((p) => p[i])),
+          }))
+          .sort((a, b) => b.span - a.span);
+        const [col, rowAxis] = axes
+          .slice(0, 2)
+          .map((a) => a.i)
+          .sort();
+        const pts = mark.points
+          .slice(1)
+          .map((p) =>
+            mark.planeId
+              ? [p[col] - mark.points[0][col], mark.points[0][rowAxis] - p[rowAxis]]
+              : p.slice(0, 2),
+          );
         if (mark.kind === "arrow") pts.push([0, 0]);
         else pts.unshift([0, 0]);
         const xs = pts.map((p) => p[0]),

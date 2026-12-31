@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from engine import worker
-from review_store import ReviewStore, validate_rulers
+from review_store import ReviewStore, validate_rulers, validate_tree
 
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"
@@ -84,6 +84,12 @@ class Studio:
         self.active = ""
         self.watch = True
         self.reviews = ReviewStore(DEMOS.values())
+        self.tree = ReviewStore(
+            DEMOS.values(),
+            suffix=".cadmotion-tree.json",
+            version="cadmotion-tree-v1",
+            validator=validate_tree,
+        )
         self.rulers = ReviewStore(
             DEMOS.values(),
             suffix=".cadmotion-rulers.json",
@@ -253,6 +259,9 @@ class AppHandler(BaseHTTPRequestHandler):
             "/ruler_pick.js",
             "/ruler.css",
             "/main.js",
+            "/assembly_tree.js",
+            "/assembly_tree.css",
+            "/review_planes.js",
             "/review.js",
             "/review_draw.js",
             "/review_copy.js",
@@ -281,11 +290,11 @@ class AppHandler(BaseHTTPRequestHandler):
             if not 0 <= n <= 4_000_000:
                 raise ValueError("请求过大")
             data = json.loads(self.rfile.read(n) or b"{}")
-            if cmd in ("review", "rulers"):
+            if cmd in ("review", "rulers", "tree"):
                 with app.lock:
                     if data.get("path") != app.active or str(app.path) != app.active:
                         raise ValueError("设计文件已经切换，请在当前模型上重试")
-                    store = app.reviews if cmd == "review" else app.rulers
+                    store = {"review": app.reviews, "rulers": app.rulers, "tree": app.tree}[cmd]
                     result = store.exchange(app.path, data)
                 return self.send_bytes(result)
             if cmd == "example":
@@ -362,6 +371,23 @@ def main():
         raise SystemExit("Missing build123d. Run python cm.py setup in the scripts directory.")
     app = Studio(args.model)
     http = ThreadingHTTPServer(("127.0.0.1", args.port), AppHandler)
+    # Some Windows hosts allocate low ephemeral ports that Chromium refuses to open.
+    for _ in range(8):
+        if args.port or http.server_port not in (
+            2049,
+            3659,
+            4045,
+            5060,
+            5061,
+            6000,
+            6566,
+            *range(6665, 6670),
+            6697,
+            10080,
+        ):
+            break
+        http.server_close()
+        http = ThreadingHTTPServer(("127.0.0.1", 0), AppHandler)
     http.local = "127.0.0.1:" + str(http.server_port)
     http.nonce = secrets.token_hex(24)
     http.app = app

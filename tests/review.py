@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/cadmotion/scripts"))
-from review_store import ReviewStore
+from review_store import ReviewStore, validate_tree
 
 
 class Review(unittest.TestCase):
@@ -64,6 +64,41 @@ class Review(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.exchange(self.path, before)
         self.assertEqual(self.sidecar.read_bytes(), b'{"other":1}')
+
+    def test_legacy_and_referenced_annotations(self):
+        state = self.store.exchange(self.path, {})
+        ref = dict(id="p1", part="支座", origin=[0, 0, 0], normal=[0, 0, 1])
+        text = dict(self.entry, planeId="p1", pointId="a1")
+        arrow = dict(self.entry, planeId="p1", kind="arrow", points=[[1, 3, 0], [4, 0, 0]])
+        self.store.exchange(self.path, dict(state, planes=[ref], items=[self.entry, text, arrow]))
+        current = self.store.exchange(self.path, {})
+        self.assertEqual(current["items"], [self.entry, text, arrow])
+        self.assertEqual(current["planes"], [ref])
+        for invalid in (
+            [dict(text, planeId="missing")],
+            [dict(arrow, points=[[0, 0, 0], [0, 0, 1]])],
+            [text, dict(text, points=[[6, 4, 0]])],
+            [dict(text, part="其他")],
+        ):
+            with self.assertRaises(ValueError):
+                self.store.exchange(self.path, dict(current, items=invalid))
+        self.assertEqual(self.store.exchange(self.path, {}), current)
+
+    def test_tree_paths_and_tags(self):
+        data = [
+            dict(key=["group", "发动机"], tags=["动力"]),
+            dict(key=["body", "发动机", "上壳"], tags=["壳体"]),
+            dict(key=["object", "盖板"], tags=["试配"], path=["发动机", "上壳"]),
+        ]
+        self.assertEqual(validate_tree(data), data)
+        for invalid in (
+            data + data,
+            [dict(key=["body", "上壳"], tags=[])],
+            [dict(data[0], path=["a", "b"])],
+            [dict(data[2], tags=[""])],
+        ):
+            with self.assertRaises(ValueError):
+                validate_tree(invalid)
 
 
 if __name__ == "__main__":

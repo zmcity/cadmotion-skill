@@ -1,0 +1,253 @@
+/* The tree contains just three levels. Tags share the existing visibility state. */
+#tagPanel {
+  margin: 0 12px 6px;
+  min-height: 32px;
+  flex: 0 1 auto;
+  max-height: 32%;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 5px;
+}
+#tagToggle {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 7px;
+  color: #416177;
+  font-weight: 600;
+  font-size: 12px;
+}
+#tagToggle[aria-expanded="true"] {
+  background: var(--tone);
+  color: var(--green);
+}
+#tagToggle[aria-expanded="true"] #tagCaret {
+  transform: rotate(90deg);
+}
+#tagCount {
+  color: var(--sub);
+  font-weight: 400;
+}
+#tagList {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-top: 3px;
+}
+.tagEmpty {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--sub);
+  padding: 6px;
+}
+.tagRow,
+.branchHead {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 7px;
+  min-width: 0;
+}
+.tagRow {
+  padding: 2px 0 2px 7px;
+  gap: 6px;
+}
+.tagRow:hover,
+.branchHead:hover,
+.branchHead:focus-within {
+  background: var(--gray);
+}
+.tagRow .tagName {
+  font-size: 12px;
+  color: var(--green);
+  background: var(--tone);
+  padding: 1px 6px;
+  border-radius: 5px;
+  max-width: 100%;
+}
+.branchName,
+.tagName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.tagRow .total {
+  margin-left: auto;
+}
+.branch.folded > :not(.branchHead) {
+  display: none;
+}
+.groupRow {
+  margin-top: 4px;
+}
+.tree .branchHead .group {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 7px 0 7px 5px;
+  margin-top: 0;
+  gap: 5px;
+}
+.tree .bodyRow .group {
+  padding: 5px 0 5px 17px;
+  font-size: 12.5px;
+  color: #325369;
+}
+.bodyRow .branchName {
+  font-weight: 500;
+}
+.tree .branchHead .group:hover {
+  background: none;
+}
+.total {
+  flex: none;
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.branchHead .icon,
+.tagRow .icon {
+  height: 28px;
+  flex: 0 0 24px;
+  width: 24px;
+  color: #48687c;
+}
+.branchHead,
+.tree .node {
+  padding-right: 3px;
+}
+#tree .node .part {
+  padding-left: 32px;
+  gap: 5px;
+  font-size: 12.5px;
+}
+#tree .treeEdit {
+  color: var(--sub);
+  opacity: 0;
+}
+#tree .treeEdit:hover,
+.branchHead .icon:hover,
+.tagRow .icon:hover {
+  color: var(--green);
+  background: #dcefeb;
+}
+#tree :is(.branchHead, .node):is(:hover, :focus-within) > .treeEdit {
+  opacity: 1;
+}
+#tree .node {
+  position: relative;
+}
+#tree .node .treeEdit {
+  position: absolute;
+  left: 4px;
+}
+[data-visibility="off"] .branchName,
+[data-visibility="off"] .tagName {
+  opacity: 0.5;
+}
+#left [data-state="mixed"],
+#left [data-visibility="mixed"] .total {
+  color: #b56114;
+  font-weight: 600;
+}
+#classDialog {
+  max-width: 94vw;
+  width: 425px;
+}
+#classDialog label {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  margin: 10px 0 4px;
+  min-width: 0;
+}
+#classDialog input {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  color: var(--ink);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 14px;
+}
+#classPath {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+#className {
+  margin-top: 12px;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+#classHelp,
+#classError {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 12px 0 14px;
+  overflow-wrap: anywhere;
+}
+#classError {
+  color: #ad462d;
+}
+#classError:empty {
+  display: none;
+}
+#classReset {
+  font-size: 12px;
+  padding-inline: 4px;
+  color: #4a687d;
+}
+#tagChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 120px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.tagChoice {
+  background: var(--gray);
+  font-size: 12px;
+  padding: 4px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tagChoice[aria-pressed="true"] {
+  color: var(--green);
+  background: var(--tone);
+  box-shadow: inset 0 0 0 1px #82cabc;
+}
+@media (hover: none) {
+  #tree .treeEdit {
+    opacity: 1;
+  }
+}
+@media (max-width: 1080px) {
+  #tree {
+    padding-inline: 5px;
+  }
+  #tree .node .part {
+    padding-left: 26px;
+  }
+  #tree .node .treeEdit {
+    left: 0;
+  }
+  .branchHead .icon,
+  #tree .node .icon {
+    flex-basis: 22px;
+    width: 22px;
+  }
+  .tree .bodyRow .group {
+    padding-left: 13px;
+  }
+  .branchHead {
+    gap: 1px;
+  }
+}

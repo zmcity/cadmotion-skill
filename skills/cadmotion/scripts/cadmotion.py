@@ -88,11 +88,30 @@ def readout(label, func, unit="mm", digits=2):
         _state["tracks"].append((str(label), func, str(unit), int(digits)))
 
 
+def _tags(values):
+    if values is None:
+        return []
+    if isinstance(values, str):
+        values = [values]
+    result = []
+    for value in values:
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > 80:
+            raise ValueError("Tags must be nonempty strings up to 80 characters")
+        value = value.strip()
+        if value not in result:
+            result.append(value)
+    return result
+
+
 def show(
     shape,
     *others,
     name=None,
     group="",
+    body="",
+    group_tags=(),
+    body_tags=(),
+    tags=(),
     color=None,
     region=None,
     color_code=None,
@@ -106,6 +125,8 @@ def show(
 ):
     """Show one or more solids, sketches, wires or assemblies. Geometry starts in world coordinates.
     motion(t) returns pose(...). Parent names refer to parts shown earlier in the same file.
+    group / body / name define the three tree levels, independently of motion parents.
+    group_tags and body_tags apply to all descendants. tags label this object only.
     region names an independently paintable area of a single toy, never a filament slot.
     color_code is an optional text hint for that region, e.g. "10603 青色".
     color_hex is a separate #RRGGBB label. Neither hint changes the display material.
@@ -141,13 +162,18 @@ def show(
     ax = _vec(axis)
     if sum(n * n for n in ax) < 1e-16:
         raise ValueError("Invalid joint axis")
+    group_tags, body_tags, tags = map(_tags, (group_tags, body_tags, tags))
     for obj in (shape, *others):
         _state["parts"].append(
             dict(
                 obj=obj,
                 name=name,
                 region=region,
-                group=str(group),
+                group=str(group or "").strip(),
+                body=str(body or "").strip(),
+                group_tags=group_tags,
+                body_tags=body_tags,
+                tags=tags,
                 color=color,
                 motion=motion,
                 pivot=_vec(pivot),

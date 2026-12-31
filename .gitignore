@@ -11,5 +11,6 @@ __pycache__/
 *.3mf
 *.cadmotion.json
 *.cadmotion-rulers.json
+*.cadmotion-tree.json
 node_modules/
 desktop/dist/

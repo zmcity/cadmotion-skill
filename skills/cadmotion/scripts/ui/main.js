@@ -1,9 +1,12 @@
 import * as T from "./three.js";
 import { createReview } from "./review.js";
 import { createRuler } from "./ruler.js";
+import { createAssemblyTree } from "./assembly_tree.js";
 const $ = (id) => document.getElementById(id),
   all = (sel) => [...document.querySelectorAll(sel)];
 const paths = {
+  pointer: "M4 3l5 17 3-7 7-3Z M12 13l7 7",
+  plane: "M2 15l9-11 11 5-9 11ZM7 9l11 5M7 17l9-11",
   review:
     "M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9l-6 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M8 9h8M8 13h5",
   camera:
@@ -24,6 +27,8 @@ const paths = {
   help: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2",
   power: "M12 2v9M7 5a9 9 0 1 0 10 0",
   eye: "M2 12Q12-3 22 12 12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  mixed: "M2 12Q12-3 22 12 12 27 2 12ZM9 12h6",
+  tag: "M3 3h8l10 10-8 8L3 11zM9 7.5A1.5 1.5 0 1 1 6 7.5 1.5 1.5 0 1 1 9 7.5",
   isolate: "M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 8h8v8H8z",
   off: "M3 3l18 18M2 12q2-4 5-5m3-2Q17 4 22 12l-3 4M5 15q5 6 11 3M10 10q-2 5 4 4",
   fold: "M6 10l6-6 6 6M6 14l6 6 6-6",
@@ -115,7 +120,6 @@ let fraction = 0,
   raf = 0,
   visibleEdges = true,
   visibleGrid = true,
-  closedGroups = new Set(),
   hidden = new Set(),
   beforeIsolation = null,
   selection = new Set(),
@@ -192,6 +196,7 @@ const view = {
   scene,
   viewport,
   hitAt,
+  target: () => ctl.target.clone(),
   parts: () => parts,
   clipped: (point) => clip && plane.distanceToPoint(point) < -1e-6,
   pause: () => play(false),
@@ -202,6 +207,30 @@ const view = {
 const ruler = createRuler(view);
 view.ruler = ruler;
 const review = createReview(view);
+const assembly = createAssemblyTree({
+  api,
+  note,
+  icon,
+  el,
+  renderTree,
+  parts: () => parts,
+  invisible: (p) => hidden.has(p.i),
+  setVisible(items, visible) {
+    for (const p of items) {
+      if (visible) hidden.delete(p.i);
+      else {
+        hidden.add(p.i);
+        selection.delete(p.i);
+      }
+    }
+    resetReport();
+    refreshVisibility();
+  },
+  changed() {
+    renderTree();
+    selectInfo();
+  },
+});
 function invalidate() {
   if (!raf) raf = requestAnimationFrame(frame);
 }
@@ -774,7 +803,6 @@ function newScene(buf, s) {
     expl = 0;
     resetVisibility();
     selection.clear();
-    closedGroups.clear();
     $("search").value = "";
     motions.clear();
     manualAxis = "Z";
@@ -812,6 +840,7 @@ function newScene(buf, s) {
   $("offset").step = 0.01;
   $("angle").step = 0.1;
   createParams();
+  assembly.bind(activePath);
   renderTree();
   resetReport();
   refreshVisibility();
@@ -929,70 +958,45 @@ function renderTree() {
   const tree = $("tree"),
     y = tree.scrollTop;
   tree.replaceChildren();
-  let groups = new Map(),
-    filter = $("search").value.toLowerCase().trim();
-  for (const p of parts) {
-    p.row = null;
-    if (![p.group, p.name, p.region, p.color_code, p.color_hex].join(" ").toLowerCase().includes(filter))
-      continue;
-    if (!groups.has(p.group)) groups.set(p.group, []);
-    groups.get(p.group).push(p);
-  }
-  for (const [g, items] of groups) {
-    let collapse = closedGroups.has(g) && !filter;
-    const b = el("button", "group");
-    b.innerHTML = icon(collapse ? "right" : "down", 14);
-    b.append(document.createTextNode(g), el("span", "", items.length));
-    b.onclick = () => {
-      closedGroups.has(g) ? closedGroups.delete(g) : closedGroups.add(g);
-      renderTree();
-    };
-    tree.append(b);
-    if (collapse) continue;
-    for (const p of items) {
-      let row = el("div", "node"),
-        item = el("button", "part");
-      row.dataset.id = p.i;
-      const label = p.color_code ? p.color_code + " · " + p.name : p.name;
-      item.title = p.region ? label + " · 涂色区「" + p.region + "」" : label;
-      item.innerHTML = icon(p.kind === "line" ? "code" : "cube", 16);
-      let svg = item.firstElementChild;
-      svg.style.color = p.color;
-      svg.style.fill = p.color + "32";
-      const caption = el("span", "", label);
-      if (p.color_hex) {
-        const swatch = el("small", "hexHint", p.color_hex);
-        swatch.style.setProperty("--sample", p.color_hex);
-        caption.append(swatch);
-        item.title += " · " + p.color_hex;
-      }
-      item.append(caption);
-      item.onclick = (e) => select(p.i, e.ctrlKey || e.metaKey || e.shiftKey);
-      item.ondblclick = () => {
-        selection = new Set([p.i]);
-        isolate();
-      };
-      const eye = el("button", "icon");
-      eye.onclick = () => {
-        hidden.has(p.i) ? hidden.delete(p.i) : hidden.add(p.i);
-        resetReport();
-        refreshVisibility();
-      };
-      const solo = el("button", "icon solo");
-      solo.title = "隐藏其他";
-      solo.innerHTML = icon("isolate", 16);
-      solo.onclick = () => {
-        if (!selection.has(p.i)) selection = new Set([p.i]);
-        isolate();
-      };
-      row.append(item, solo, eye);
-      tree.append(row);
-      p.row = row;
-      p.eye = eye;
-      p.solo = solo;
+  for (const p of parts) p.row = null;
+  assembly.render(tree, (p, edit) => {
+    let row = el("div", "node"),
+      item = el("button", "part");
+    row.dataset.id = p.i;
+    const label = p.color_code ? p.color_code + " · " + p.name : p.name;
+    item.title = p.region ? label + " · 涂色区「" + p.region + "」" : label;
+    item.innerHTML = icon(p.kind === "line" ? "code" : "cube", 16);
+    let svg = item.firstElementChild;
+    svg.style.color = p.color;
+    svg.style.fill = p.color + "32";
+    const caption = el("span", "", label);
+    if (p.color_hex) {
+      const swatch = el("small", "hexHint", p.color_hex);
+      swatch.style.setProperty("--sample", p.color_hex);
+      caption.append(swatch);
+      item.title += " · " + p.color_hex;
     }
-  }
-  if (!groups.size) tree.append(el("p", "bottomhint", "没有匹配的零件"));
+    item.append(caption);
+    item.onclick = (e) => select(p.i, e.ctrlKey || e.metaKey || e.shiftKey);
+    item.ondblclick = () => {
+      selection = new Set([p.i]);
+      isolate();
+    };
+    const eye = el("button", "icon objectEye");
+    eye.onclick = () => assembly.toggle([p]);
+    const solo = el("button", "icon solo");
+    solo.title = "隐藏其他";
+    solo.innerHTML = icon("isolate", 16);
+    solo.onclick = () => {
+      if (!selection.has(p.i)) selection = new Set([p.i]);
+      isolate();
+    };
+    row.append(item, edit, solo, eye);
+    p.row = row;
+    p.eye = eye;
+    p.solo = solo;
+    return row;
+  });
   tree.scrollTop = y;
   highlight();
 }
@@ -1029,6 +1033,8 @@ function highlight() {
           : "隐藏其他，仅显示 " + p.name,
       );
       p.eye.title = hidden.has(p.i) ? "显示" : "隐藏";
+      p.eye.setAttribute("aria-label", p.eye.title + "对象「" + p.name + "」");
+      p.eye.setAttribute("aria-pressed", String(!hidden.has(p.i)));
       p.eye.innerHTML = icon(hidden.has(p.i) ? "off" : "eye", 15);
     }
   }
@@ -1039,6 +1045,7 @@ function resetVisibility() {
   beforeIsolation = null;
 }
 function refreshVisibility() {
+  assembly.refresh();
   $("isolationBar").hidden = beforeIsolation === null;
   $("hiddenCount").textContent = "已隐藏 " + hidden.size + " 件";
   for (const p of parts) {
@@ -1135,7 +1142,7 @@ function selectInfo() {
   liveDistance(true);
   let p = selection.size === 1 ? parts[[...selection][0]] : null;
   $("kind").textContent = p
-    ? p.group + " / " + (p.solid ? "实体" : p.kind === "line" ? "线框" : "曲面")
+    ? assembly.pathOf(p).join(" / ") + " / " + (p.solid ? "实体" : p.kind === "line" ? "线框" : "曲面")
     : selection.size
       ? "多选"
       : parts.length > 1
@@ -1344,7 +1351,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注模式，点击模型表面添加文字，拖动卡片排版。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n左键旋转，右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 适配窗口    H 等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1416,11 +1423,6 @@ $("scrub").oninput = (e) => {
   play(false);
   seek(x);
 };
-$("search").oninput = renderTree;
-on("fold", () => {
-  closedGroups = closedGroups.size ? new Set() : new Set(parts.map((p) => p.group));
-  renderTree();
-});
 on("restoreVisibility", () => {
   if (beforeIsolation === null) return;
   hidden = beforeIsolation;
@@ -1540,14 +1542,20 @@ function hitAt(clientX, clientY) {
         previous = hit.distance;
       }
       if (count % 2 && distance < best) {
-        result = { part: p, point: cut };
+        result = { part: p, point: cut, cutNormal: plane.normal.clone() };
         best = distance;
       }
     }
     for (const hit of intersections) {
       if (!clip || plane.distanceToPoint(hit.point) >= -1e-6) {
         if (hit.distance < best) {
-          result = { part: p, point: hit.point, faceIndex: hit.faceIndex, lineIndex: hit.index };
+          result = {
+            part: p,
+            point: hit.point,
+            faceIndex: hit.faceIndex,
+            lineIndex: hit.index,
+            localNormal: hit.face?.normal.clone(),
+          };
           best = hit.distance;
         }
         break;
@@ -1583,7 +1591,7 @@ viewport.ondblclick = (e) => {
   }
 };
 window.addEventListener("keydown", (e) => {
-  if ($("reviewDialog").open || $("copyDialog").open || review.key(e)) return;
+  if ($("reviewDialog").open || $("copyDialog").open || $("classDialog").open || review.key(e)) return;
   if (
     e.ctrlKey ||
     e.altKey ||

@@ -8,6 +8,7 @@
     <link rel="icon" href="/mark.svg" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/review.css" />
+    <link rel="stylesheet" href="/assembly_tree.css" />
     <link rel="stylesheet" href="/ruler.css" />
   </head>
   <body>
@@ -101,12 +102,19 @@
           ><input
             id="search"
             type="search"
-            placeholder="搜索色号、部件或区域"
+            placeholder="搜索部件、标签或色号"
             autocomplete="off"
             aria-label="筛选零件"
           />
         </div>
-        <div class="tree" id="tree"></div>
+        <div id="tagPanel">
+          <button id="tagToggle" aria-expanded="false" aria-controls="tagList">
+            <i data-i="tag"></i>标签<span id="tagCount"></span><span class="space"></span
+            ><i id="tagCaret" data-i="right"></i>
+          </button>
+          <div id="tagList" hidden></div>
+        </div>
+        <div class="tree" id="tree" aria-label="组、主体和对象"></div>
         <div id="isolationBar" hidden>
           <span id="hiddenCount" role="status"></span>
           <button id="restoreVisibility" title="恢复隐藏其他之前的显示状态">恢复显示</button>
@@ -130,6 +138,12 @@
           </div>
           <canvas id="reviewLayer" aria-label="批注画板" hidden></canvas>
           <div id="reviewTools" class="float" role="toolbar" aria-label="批注工具" hidden>
+            <button data-tool="select" title="选择已有批注或平面 · V" aria-label="选择批注">
+              <i data-i="pointer"></i>选择
+            </button>
+            <button data-tool="plane" title="点选表面建立参考平面" aria-label="新建参考平面">
+              <i data-i="plane"></i>平面
+            </button>
             <button data-tool="note" title="点击零件表面添加文字" aria-label="文字批注">
               <i data-i="review"></i>文字
             </button>
@@ -228,6 +242,9 @@
             <button id="reviewDone" class="primary">完成</button>
           </div>
           <p id="reviewStatus" role="status"></p>
+          <div id="planeBar">
+            <span id="planeName">自动取面</span><button id="releasePlane" hidden>取消选面</button>
+          </div>
           <button id="reviewRetry" hidden>重新保存</button>
           <div id="reviewList"></div>
         </section>
@@ -333,6 +350,31 @@
       ><span id="cost"></span><span class="space"></span><span id="info"></span><span class="sep"></span
       ><span>正交视图</span><span class="sep"></span><span>mm</span>
     </footer>
+    <dialog id="classDialog" aria-labelledby="classTitle">
+      <form id="classForm">
+        <div class="heading">
+          <h2 id="classTitle">分类与标签</h2>
+          <div class="space"></div>
+          <button class="icon" data-i="x" id="classClose" aria-label="取消" type="button"></button>
+        </div>
+        <p id="className"></p>
+        <div id="classPath">
+          <label>组<input id="classGroup" list="groupNames" maxlength="1024" required /></label>
+          <label>主体<input id="classBody" list="bodyNames" maxlength="1024" required /></label>
+          <datalist id="groupNames"></datalist><datalist id="bodyNames"></datalist>
+        </div>
+        <label>本级标签<input id="classTags" placeholder="例如 紧固件，参考件" /></label>
+        <div id="tagChoices"></div>
+        <p id="classHelp"></p>
+        <p id="classError" role="alert"></p>
+        <div class="heading">
+          <button type="button" id="classReset">恢复原始设置</button>
+          <div class="space"></div>
+          <button type="button" id="classCancel">取消</button
+          ><button class="primary" id="classApply">保存</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="reviewDialog" aria-labelledby="reviewTitle">
       <form id="reviewForm">
         <div class="heading">
