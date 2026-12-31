@@ -94,6 +94,16 @@ async function main() {
     await p.click("[data-tool=select]");
     await p.mouse.click(623, 334);
     await p.waitForSelector("#reviewList article.focus");
+    await p.click("[data-tool=note]");
+    await p.mouse.click(697, 388);
+    await p.waitForSelector("#reviewList > .pointRoot.draftPoint");
+    await p.fill("#reviewText", "核对安装面");
+    await p.click("#reviewForm button[type=submit]");
+    await p.waitForSelector("#reviewList > .pointRoot > article");
+    assert.equal(await p.locator("#reviewList > .planeRoot > article").count(), 1);
+    assert.equal(await p.locator(".planeRoot .pointRoot").count(), 0);
+    await p.waitForSelector('#reviewStatus:has-text("示例批注仅保留")');
+    console.log("PASS independent point and plane roots");
     await p.click("#reviewDone");
     console.log("PASS group and tag visibility, reference plane and annotation pick");
     const downloads = [];

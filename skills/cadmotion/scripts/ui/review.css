@@ -181,17 +181,16 @@
   gap: 6px;
   min-width: 0;
 }
-.planeRoot {
+.planeRoot,
+.pointRoot {
   border-left: 2px solid var(--line);
   padding-left: 6px;
 }
 .planeRoot.selectedPlane {
   border-color: var(--green);
 }
-.pointRoot {
-  margin-left: 8px;
-  border-left: 1px solid #c8dade;
-  padding-left: 7px;
+.pointRoot.selectedPoint {
+  border-color: #287eaf;
 }
 #reviewList .planePick,
 #reviewList .pointPick {
@@ -204,7 +203,8 @@
   color: #304f65;
   font-size: 12px;
 }
-#reviewList .planePick {
+#reviewList .planePick,
+#reviewList .pointPick {
   font-weight: 600;
 }
 #reviewList .planePick:before {
@@ -219,6 +219,7 @@
   color: #287eaf;
 }
 #reviewList .selectedPlane > .refLine .planePick,
+#reviewList .selectedPoint > .refLine .pointPick,
 #reviewList .draftPoint .pointPick {
   background: var(--tone);
   color: var(--green);

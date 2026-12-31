@@ -72,7 +72,7 @@ def validate(items):
 
 
 def validate_planes(planes, items):
-    """Marks without a planeId are legacy screen-relative annotations."""
+    """Point-anchored notes and plane-anchored strokes have independent identities."""
 
     def vec(p):
         return (
@@ -104,6 +104,14 @@ def validate_planes(planes, items):
     for item in items:
         if "planeId" not in item and "pointId" not in item:
             continue
+        if item["kind"] == "note":
+            key = item.get("pointId")
+            ref = (item["part"], item["points"][0])
+            if "planeId" in item or not ident(key) or points.setdefault(key, ref) != ref:
+                raise ValueError("文字批注只关联参考点，同一点的零件与坐标须一致")
+            continue
+        if "pointId" in item:
+            raise ValueError("笔迹应附着于平面")
         if not ident(item.get("planeId")) or item["planeId"] not in by_id:
             raise ValueError("缺少参考平面")
         p = by_id[item["planeId"]]
@@ -112,13 +120,6 @@ def validate_planes(planes, items):
             for pt in item["points"]
         ):
             raise ValueError("批注坐标不在对应的参考平面上")
-        if item["kind"] == "note":
-            key = item.get("pointId")
-            ref = (p["id"], item["points"][0])
-            if not ident(key) or points.setdefault(key, ref) != ref:
-                raise ValueError("无效的参考点")
-        elif "pointId" in item:
-            raise ValueError("笔迹应附着于平面")
     return planes
 
 
@@ -249,6 +250,11 @@ class ReviewStore:
                 raise ValueError("已有同名文件格式不符，已保留原文件")
             items = self.validator(doc.get("items"))
             if self.version == FORMAT:
+                # 1.2.0 already stored a complete local point on each note. Detach the
+                # redundant parent in memory only, without dropping any reusable planes.
+                for item in items:
+                    if item["kind"] == "note" and "pointId" in item:
+                        item.pop("planeId", None)
                 extra["planes"] = validate_planes(doc.get("planes", []), items)
         else:
             items = []

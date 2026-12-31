@@ -157,7 +157,7 @@ export function createReview(view) {
   }
   function setTool(tool) {
     mode = tool;
-    if (mode === "plane") activePlane = null;
+    if (mode === "plane" || mode === "note") activePlane = null;
     if (mode !== "select") chosen = -1;
     $("reviewColors").hidden = mode === "select" || mode === "plane";
     canvas.style.cursor = mode === "select" ? "default" : "crosshair";
@@ -181,7 +181,7 @@ export function createReview(view) {
                 ? "已选择批注 " + (chosen + 1) + " · Enter 编辑 · Delete 删除"
                 : "点选批注或已有平面 · Alt+点击选取卡片下的笔迹",
             plane: "点选零件表面创建平面，或点击背景创建视图平面",
-            note: activePlane ? "在选定平面上点选参考点，添加文字" : "点选表面建立参考点 · 拖动文字排版",
+            note: "点选表面建立参考点 · 拖动文字排版",
             pen: activePlane ? "在选定平面上拖动圈画" : "先点选绘图平面，或直接拖动画笔",
             arrow: activePlane ? "在选定平面上拖动绘制箭头" : "先点选绘图平面，或直接拖出箭头",
           }[mode];
@@ -194,12 +194,16 @@ export function createReview(view) {
   };
   function highlight() {
     const index = file?.planes.findIndex((p) => p.id === activePlane) ?? -1;
+    const point = file?.items[chosen]?.pointId;
+    $("planeBar").hidden = mode === "note" || (mode === "select" && index < 0);
     $("planeName").textContent =
       index < 0 ? "自动取面" : "已选平面 " + (index + 1) + " · " + (file.planes[index].part || "视图");
     $("releasePlane").hidden = index < 0;
     for (const [i, card] of cards) card.classList.toggle("focus", i === chosen || i === relocate);
     for (const root of $("reviewList").querySelectorAll("[data-plane]"))
       root.classList.toggle("selectedPlane", root.dataset.plane === activePlane);
+    for (const root of $("reviewList").querySelectorAll("[data-point]"))
+      root.classList.toggle("selectedPoint", root.dataset.point === point);
     hint();
     invalidate();
   }
@@ -238,15 +242,14 @@ export function createReview(view) {
     if (!editing) return;
     const roots = new Map(),
       points = new Map();
-    const refs = pending?.newPlane ? [...file.planes, pending.newPlane] : file.planes;
-    for (const [i, ref] of refs.entries()) {
+    for (const [i, ref] of file.planes.entries()) {
       const root = document.createElement("div");
       root.className = "planeRoot";
       root.dataset.plane = ref.id;
       const line = document.createElement("div");
       line.className = "refLine";
       const name = button(
-        "平面 " + (i + 1) + " · " + (ref.part || "视图"),
+        "参考平面 " + (i + 1) + " · " + (ref.part || "视图"),
         () => {
           setTool("select");
           focusPlane(ref.id);
@@ -280,13 +283,15 @@ export function createReview(view) {
     }
     const all = pending?.i === -1 ? [...file.items, pending.mark] : file.items;
     all.forEach((m, i) => {
-      let parent = roots.get(m.planeId) || list;
+      let parent = list;
       if (m.kind === "note") {
         const key = m.pointId || "legacy-" + i;
         if (!points.has(key)) {
           const group = document.createElement("div");
           group.className = "pointRoot";
-          const label = "参考点 " + (points.size + 1) + (m.planeId ? "" : " · " + (m.part || "旧画板"));
+          group.dataset.point = key;
+          const label =
+            "参考点 " + (points.size + 1) + " · " + (m.part || (m.pointId ? "空间" : "旧画板"));
           const line = document.createElement("div");
           line.className = "refLine";
           const pt = button(
@@ -310,7 +315,6 @@ export function createReview(view) {
                       color,
                       part: m.part,
                       points: m.points,
-                      planeId: m.planeId,
                       pointId: m.pointId,
                       text: "",
                       offset: [0, 0],
@@ -321,10 +325,12 @@ export function createReview(view) {
               ),
             );
           group.append(line);
-          parent.append(group);
+          list.append(group);
           points.set(key, group);
         }
         parent = points.get(key);
+      } else {
+        parent = roots.get(m.planeId) || list;
       }
       if (i === file.items.length) {
         parent.classList.add("draftPoint");
@@ -344,7 +350,10 @@ export function createReview(view) {
       const title = document.createElement("strong"),
         badge = document.createElement("b");
       badge.textContent = i + 1;
-      title.append(badge, document.createTextNode(m.planeId ? labels[m.kind] : m.part || "画板"));
+      title.append(
+        badge,
+        document.createTextNode(m.planeId || m.pointId ? labels[m.kind] : m.part || "画板"),
+      );
       card.append(title);
       const content = document.createElement("div");
       content.className = "body";
@@ -497,8 +506,8 @@ export function createReview(view) {
       }
     }
   }
-  function openEditor(mark, i, newPlane = null) {
-    pending = { mark, i, newPlane };
+  function openEditor(mark, i) {
+    pending = { mark, i };
     if (i < 0) refresh();
     draftColor = mark.color;
     choose("noteColors", draftColor);
@@ -549,9 +558,8 @@ export function createReview(view) {
     const id = $("reviewRuler").value;
     if (id) edited.ruler = { id, fields: linkedFields };
     else delete edited.ruler;
-    const newPlane = pending.newPlane;
     pending = null;
-    change(i, edited, newPlane);
+    change(i, edited);
     dialog.close();
     if (i < 0) cards.get(file.items.length - 1)?.scrollIntoView({ block: "nearest" });
   };
@@ -665,23 +673,26 @@ export function createReview(view) {
     if (g.move) return change(g.index, g.move);
     if (g.box) return mode === "select" ? focusMark(g.index) : openEditor(file.items[g.index], g.index);
     try {
+      if (mode === "note" && (relocate < 0 || file.items[relocate].kind === "note")) {
+        const ref = planes.pickPoint(relocate >= 0 ? end : g.start);
+        const anchor = { pointId: crypto.randomUUID(), part: ref.part, points: [ref.origin] };
+        if (relocate >= 0) return change(relocate, { ...file.items[relocate], ...anchor });
+        return openEditor({ kind: "note", color, text: "", offset: [0, 0], ...anchor }, -1);
+      }
       if (relocate >= 0) {
         const item = file.items[relocate],
           ref = planes.create(end);
-        let pts = [ref.origin];
-        if (item.kind !== "note") {
-          const w = canvas.clientWidth,
-            h = canvas.clientHeight,
-            projected = projector(w, h)(item);
-          const coords = projected.stroke;
-          if (item.planeId && !coords) throw Error("请先显示原笔迹并将它移入视野");
-          const offsets = coords
-            ? (item.kind === "arrow" ? coords.slice().reverse() : coords)
-                .slice(1)
-                .map((p) => [p[0] - projected.point[0], p[1] - projected.point[1]])
-            : item.points.slice(1).map(([x, y]) => [x * Math.min(w, h), y * Math.min(w, h)]);
-          pts = planes.onPlane(ref, [end, ...offsets.map(([x, y]) => [x + end[0], y + end[1]])]);
-        }
+        const w = canvas.clientWidth,
+          h = canvas.clientHeight,
+          projected = projector(w, h)(item);
+        const coords = projected.stroke;
+        if (item.planeId && !coords) throw Error("请先显示原笔迹并将它移入视野");
+        const offsets = coords
+          ? (item.kind === "arrow" ? coords.slice().reverse() : coords)
+              .slice(1)
+              .map((p) => [p[0] - projected.point[0], p[1] - projected.point[1]])
+          : item.points.slice(1).map(([x, y]) => [x * Math.min(w, h), y * Math.min(w, h)]);
+        const pts = planes.onPlane(ref, [end, ...offsets.map(([x, y]) => [x + end[0], y + end[1]])]);
         return change(
           relocate,
           {
@@ -689,7 +700,6 @@ export function createReview(view) {
             part: ref.part,
             planeId: ref.id,
             points: pts,
-            ...(item.kind === "note" ? { pointId: crypto.randomUUID() } : {}),
           },
           ref,
         );
@@ -700,11 +710,6 @@ export function createReview(view) {
       const ref = chosenPlane || planes.create(base),
         fresh = chosenPlane ? null : ref;
       const mark = { kind: mode, color, part: ref.part, planeId: ref.id, text: "", offset: [0, 0] };
-      if (mode === "note") {
-        mark.points = planes.onPlane(ref, [base]);
-        mark.pointId = crypto.randomUUID();
-        return openEditor(mark, -1, fresh);
-      }
       const stroke = mode === "arrow" ? [end, g.start] : [g.start, ...g.pts.slice(2), end];
       if (!stroke.some((p) => Math.hypot(p[0] - base[0], p[1] - base[1]) > 3)) {
         if (fresh) commit(file.items, [...file.planes, ref]);

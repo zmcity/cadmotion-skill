@@ -30,7 +30,7 @@ export function planeTools(view, canvas) {
     const parts = new Map(view.parts().map((p) => [p.name, p]));
     return (mark) => {
       const a = mark.points[0];
-      if (!mark.planeId && !mark.part) return { point: [w * a[0], h * a[1]] };
+      if (!mark.planeId && !mark.pointId && !mark.part) return { point: [w * a[0], h * a[1]] };
       const part = parts.get(mark.part);
       if (mark.part && !part) return { reason: "零件已更名或移除" };
       if (part && !part.visible) return { reason: "零件已隐藏" };
@@ -52,23 +52,23 @@ export function planeTools(view, canvas) {
     const r = canvas.getBoundingClientRect();
     return view.hitAt(r.left + pos[0], r.top + pos[1]);
   }
-  function create(pos) {
-    const picked = hit(pos),
-      part = picked?.part;
+  function pickPoint(pos, picked = hit(pos)) {
+    const part = picked?.part;
     const forward = camera.getWorldDirection(new Vector3());
-    const normal = picked?.localNormal?.normalize() || inPart(picked?.cutNormal || forward, part);
     const origin = picked
       ? part.mesh.worldToLocal(picked.point.clone())
       : rayAt(pos).intersectPlane(
           new Plane().setFromNormalAndCoplanarPoint(forward, view.target()),
           new Vector3(),
         );
-    return {
-      id: crypto.randomUUID(),
-      part: part?.name || null,
-      origin: origin.toArray(),
-      normal: normal.toArray(),
-    };
+    return { part: part?.name || null, origin: origin.toArray() };
+  }
+  function create(pos) {
+    const picked = hit(pos);
+    const normal =
+      picked?.localNormal?.normalize() ||
+      inPart(picked?.cutNormal || camera.getWorldDirection(new Vector3()), picked?.part);
+    return { id: crypto.randomUUID(), ...pickPoint(pos, picked), normal: normal.toArray() };
   }
   function onPlane(plane, positions) {
     const part = getPart(plane);
@@ -147,7 +147,7 @@ export function planeTools(view, canvas) {
     }
     ctx.restore();
   }
-  return { create, onPlane, projector, guide, planeAt };
+  return { create, pickPoint, onPlane, projector, guide, planeAt };
 }
 
 function nearSegment(p, a, b) {

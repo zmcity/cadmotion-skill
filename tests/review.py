@@ -68,7 +68,7 @@ class Review(unittest.TestCase):
     def test_legacy_and_referenced_annotations(self):
         state = self.store.exchange(self.path, {})
         ref = dict(id="p1", part="支座", origin=[0, 0, 0], normal=[0, 0, 1])
-        text = dict(self.entry, planeId="p1", pointId="a1")
+        text = dict(self.entry, pointId="a1")
         arrow = dict(self.entry, planeId="p1", kind="arrow", points=[[1, 3, 0], [4, 0, 0]])
         self.store.exchange(self.path, dict(state, planes=[ref], items=[self.entry, text, arrow]))
         current = self.store.exchange(self.path, {})
@@ -78,11 +78,27 @@ class Review(unittest.TestCase):
             [dict(text, planeId="missing")],
             [dict(arrow, points=[[0, 0, 0], [0, 0, 1]])],
             [text, dict(text, points=[[6, 4, 0]])],
-            [dict(text, part="其他")],
+            [text, dict(text, part="其他")],
+            [dict(text, planeId="p1")],
+            [dict(arrow, pointId="a1")],
         ):
             with self.assertRaises(ValueError):
                 self.store.exchange(self.path, dict(current, items=invalid))
         self.assertEqual(self.store.exchange(self.path, {}), current)
+
+    def test_old_point_becomes_independent_without_rewriting_on_load(self):
+        plane = dict(id="p", part="支座", origin=[0, 0, 0], normal=[0, 0, 1])
+        old = dict(self.entry, pointId="a", planeId="p")
+        data = dict(format="cadmotion-review-v1", items=[old], planes=[plane])
+        original = json.dumps(data).encode()
+        self.sidecar.write_bytes(original)
+        state = self.store.exchange(self.path, {})
+        self.assertEqual(self.sidecar.read_bytes(), original)
+        self.assertEqual(state["items"], [dict(self.entry, pointId="a")])
+        self.store.exchange(self.path, dict(state, planes=[]))
+        reread = self.store.exchange(self.path, {})
+        self.assertEqual(reread["planes"], [])
+        self.assertEqual(reread["items"], state["items"])
 
     def test_tree_paths_and_tags(self):
         data = [

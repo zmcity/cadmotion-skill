@@ -89,6 +89,9 @@ def exercise(page, folder, model, url):
     comment(917, 447, "单侧间隙 0.30 mm\n检查全行程是否顺畅", 0)
     comment(474, 435, "底板边缘加大圆角，方便握持", 2)
     assert [m["part"] for m in marks()] == ["工作台", "后导轨", "底板"], marks()
+    assert not json.loads(path.read_text("utf-8"))["planes"]
+    assert all("pointId" in m and "planeId" not in m for m in marks())
+    expect(loc("#reviewList > .pointRoot")).to_have_count(3)
     # Move the first card, keeping its 3D attachment point fixed.
     before = marks()[0]
     drag([(390, 245), (338, 170)])
@@ -156,15 +159,17 @@ def exercise(page, folder, model, url):
     page.reload()
     expect(loc("#reviewCount")).to_have_text("5", timeout=30000)
     loc("#reviewToggle").click()
-    loc("#reviewList article").first.get_by_text("编辑").click()
+    loc("#reviewList .pointRoot article").first.get_by_text("编辑").click()
     loc("#reviewText").fill("复核批注\n" + "A" * 100)
     loc("#reviewText").press("Control+Enter")
     synced()
     assert marks()[0]["text"].startswith("复核批注")
-    loc("#reviewList article").first.get_by_text("重定位").click()
+    loc("#reviewList .pointRoot article").first.get_by_text("重定位").click()
     page.mouse.click(490, 436)
     synced()
     assert marks()[0]["part"] == "底板"
+    assert "planeId" not in marks()[0]
+    assert len(json.loads(path.read_text("utf8"))["planes"]) == 2
     loc(".removeMark").last.click()
     synced()
     assert len(marks()) == 4

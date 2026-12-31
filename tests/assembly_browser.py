@@ -130,11 +130,14 @@ def check(p, url, model):
     expect(loc(".planeRoot")).to_have_count(1)
     tool("note")
     p.mouse.click(664, 357)
-    expect(loc(".pointRoot")).to_have_count(1)
+    expect(loc("#reviewList > .pointRoot")).to_have_count(1)
+    expect(loc(".planeRoot .pointRoot")).to_have_count(0)
     loc("#reviewText").fill("复核滑台安装面")
     loc("#reviewText").press("Control+Enter")
     wait()
-    expect(loc(".planeRoot .pointRoot article")).to_have_count(1)
+    expect(loc("#reviewList > .pointRoot > article")).to_have_count(1)
+    expect(loc("#reviewList > .planeRoot > article")).to_have_count(0)
+    assert "planeId" not in stored()["items"][0]
     loc(".addNote").click()
     loc("#reviewText").fill("核对孔距")
     loc("#reviewText").press("Control+Enter")
@@ -164,6 +167,9 @@ def check(p, url, model):
     assert ref["part"] == "工作台"
     assert data["items"][0]["pointId"] == data["items"][1]["pointId"]
     for mark in data["items"]:
+        if mark["kind"] == "note":
+            assert "planeId" not in mark
+            continue
         assert mark["planeId"] == ref["id"]
         for pt in mark["points"]:
             assert (
@@ -185,6 +191,8 @@ def check(p, url, model):
     tool("select")
     expect(loc(".planeRoot")).to_have_count(1)
     expect(loc(".pointRoot")).to_have_count(1)
+    expect(loc("#reviewList > .pointRoot > article")).to_have_count(2)
+    expect(loc("#reviewList > .planeRoot > article")).to_have_count(2)
     loc(".planePick").click()
     tool("pen")
     drag([(502, 295), (508, 295), (512, 320)])
@@ -200,6 +208,16 @@ def check(p, url, model):
     loc("#reviewUndo").click()
     wait()
     assert len(stored()["items"]) == 5
+    for _ in range(3):
+        loc(".planeRoot .removeMark").first.click()
+        wait()
+    loc(".removePlane").click()
+    wait()
+    assert not stored()["planes"]
+    assert stored()["items"] == data["items"][:2]
+    expect(loc("#reviewList > .pointRoot > article")).to_have_count(2)
+    loc("#reviewUndo").click()
+    expect(loc("#reviewList > .planeRoot")).to_have_count(1)
     loc("#reviewDone").click()
     loc("#samples").click()
     loc("[data-example=start]").click()
