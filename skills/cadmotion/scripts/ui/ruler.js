@@ -237,7 +237,6 @@ export function createRuler(view) {
     if (view.reviewActive()) $("reviewToggle").click();
     view.pause();
     enabled = true;
-    shown = true;
     document.body.classList.add("measuring");
     $("timeline").inert = true;
     button.classList.add("active");
@@ -252,9 +251,8 @@ export function createRuler(view) {
     button.disabled = !file.loaded && !file.error;
     $("rulerCount").textContent = n;
     $("rulerCount").hidden = !n;
-    canvas.hidden = !enabled && (!n || !shown);
-    $("rulerVisible").textContent = shown ? "隐藏量尺" : "显示量尺";
-    $("rulerVisible").disabled = $("rulerClear").disabled = !n;
+    syncVisibility();
+    $("rulerClear").disabled = !n;
     rows.clear();
     $("rulerRows").replaceChildren();
     if (enabled)
@@ -320,9 +318,17 @@ export function createRuler(view) {
       commit([]);
     }
   };
-  $("rulerVisible").onclick = () => {
+  function syncVisibility() {
+    view.setLayerEye("rulerEye", "量尺标注", shown, file.loaded);
+    $("rulerVisible").textContent = shown ? "隐藏量尺" : "显示量尺";
+    $("rulerVisible").disabled = !file.items.length;
+    canvas.hidden = !enabled && (!file.items.length || !shown);
+    if (!shown) boxes = [];
+  }
+  $("rulerEye").onclick = $("rulerVisible").onclick = () => {
     shown = !shown;
-    refresh();
+    syncVisibility();
+    invalidate();
   };
   filters.forEach(
     (b) =>
@@ -354,7 +360,6 @@ export function createRuler(view) {
     )
       return note("请选择另一个测量对象");
     if (file.items.length >= 100) return note("请先移除不用的量尺");
-    shown = true;
     drop();
     commit([...file.items, { id: crypto.randomUUID(), fields: "dxyz", refs: [a, b], offset: [0, 0] }]);
     $("rulerRows").lastElementChild?.scrollIntoView({ block: "nearest" });

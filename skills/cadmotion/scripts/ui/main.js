@@ -185,6 +185,14 @@ const view = {
   api,
   note,
   icon,
+  setLayerEye(id, name, shown, ready) {
+    const eye = $(id);
+    eye.disabled = !ready;
+    eye.innerHTML = icon(shown ? "eye" : "off");
+    eye.title = (shown ? "隐藏" : "显示") + name;
+    eye.setAttribute("aria-label", eye.title);
+    eye.setAttribute("aria-pressed", shown);
+  },
   dialog,
   invalidate,
   camera,
@@ -1342,7 +1350,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n按住左键拖动可连续翻过顶部和底部。右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 保持方向并适配窗口    H 恢复等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "点击量尺或批注右侧的眼睛，可分别显示或隐藏标注。按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可将当前视角和全部批注写入剪贴板，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n按住左键拖动可连续翻过顶部和底部。右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 保持方向并适配窗口    H 恢复等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1574,6 +1582,7 @@ viewport.ondblclick = (e) => {
   }
 };
 window.addEventListener("keydown", (e) => {
+  if ((e.key === " " || e.key === "Enter") && e.target.matches(".layerEye")) return;
   if ($("reviewDialog").open || $("copyDialog").open || $("classDialog").open || review.key(e)) return;
   if (
     e.ctrlKey ||

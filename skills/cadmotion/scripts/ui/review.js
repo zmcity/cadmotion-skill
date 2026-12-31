@@ -104,7 +104,6 @@ export function createReview(view) {
     chosen = -1;
     file.dirty = true;
     relocate = -1;
-    shown = true;
     refresh();
     save(file);
   }
@@ -225,12 +224,7 @@ export function createReview(view) {
     $("capture").disabled = !file.loaded || capture.busy;
     $("reviewCount").hidden = !n;
     $("reviewCount").textContent = n;
-    $("reviewVisible").hidden = !n || editing;
-    $("reviewVisible").innerHTML = view.icon(shown ? "eye" : "off");
-    $("reviewVisible").title = shown ? "隐藏批注" : "显示批注";
-    $("reviewVisible").setAttribute("aria-label", $("reviewVisible").title);
-    $("reviewVisible").setAttribute("aria-pressed", shown);
-    canvas.hidden = !editing && (!n || !shown);
+    syncVisibility();
     $("reviewUndo").disabled = !file.undo.length;
     $("reviewRedo").disabled = !file.redo.length;
     status(file);
@@ -384,7 +378,6 @@ export function createReview(view) {
     editing = next;
     chosen = -1;
     activePlane = null;
-    shown = true;
     if (editing) {
       view.pause();
       $("right").scrollTop = 0;
@@ -401,9 +394,20 @@ export function createReview(view) {
   }
   $("reviewToggle").onclick = () => toggle(!editing);
   $("reviewDone").onclick = () => toggle(false);
+  function syncVisibility() {
+    view.setLayerEye("reviewVisible", "批注", shown, file.loaded);
+    // Keep the input surface active for new strokes while existing marks are hidden.
+    canvas.hidden = !editing && (!file.items.length || !shown);
+    if (!shown) {
+      panels = [];
+      paths = [];
+      planeMarkers = [];
+    }
+  }
   $("reviewVisible").onclick = () => {
     shown = !shown;
-    refresh();
+    syncVisibility();
+    invalidate();
   };
   function bind(path) {
     if (file?.path === path) {
@@ -454,8 +458,8 @@ export function createReview(view) {
       });
     const project = projector(w, h);
     const plane = file.planes.find((p) => p.id === activePlane);
-    if (editing && plane) planes.guide(ctx, plane, w, h);
-    const drawing = layout(ctx, shownMarks, project, w, h, {
+    if (shown && editing && plane) planes.guide(ctx, plane, w, h);
+    const drawing = layout(ctx, shown ? shownMarks : [], project, w, h, {
       drag: gesture?.index,
       focus: editing ? chosen : -1,
       reserved: view.ruler.reserved(),
@@ -463,7 +467,7 @@ export function createReview(view) {
     panels = drawing.boxes;
     paths = drawing.paths;
     planeMarkers = [];
-    if (editing && mode === "select") {
+    if (shown && editing && mode === "select") {
       for (const [i, ref] of file.planes.entries()) {
         const pt = project({
           part: ref.part,

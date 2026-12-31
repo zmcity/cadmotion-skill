@@ -148,6 +148,7 @@ footer,
   align-items: center;
 }
 header {
+  min-width: 0;
   border-bottom: 1px solid var(--edge);
   gap: 8px;
   padding: 0 18px;
@@ -168,6 +169,35 @@ header .brand img {
   width: 32px;
   height: 32px;
 }
+.layerTool {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+}
+.layerTool > button {
+  color: #215967;
+  border: 1px solid var(--line);
+  border-radius: 7px 0 0 7px;
+  font-weight: 600;
+  min-height: 35px;
+}
+.layerTool > .layerEye {
+  border-left: 0;
+  border-radius: 0 7px 7px 0;
+  width: 32px;
+  padding: 0;
+}
+.layerTool > .layerEye[aria-pressed="false"] {
+  color: var(--sub);
+  background: var(--gray);
+}
+.layerTool > .layerEye:enabled:hover {
+  color: var(--green);
+  background: var(--tone);
+}
+.layerTool > button:focus-visible {
+  z-index: 1;
+}
 #file {
   gap: 9px;
   min-width: 0;
@@ -185,8 +215,48 @@ header .brand img {
   text-decoration: none;
 }
 #sketchLink:hover { background: #caeee6; }
-@media (max-width: 990px) { #sketchLink span { display:none; } }
-@media (max-width: 455px) { header #sketchLink { padding-inline: 5px; } header #samples { padding: 4px; } }
+@media (max-width: 1250px) {
+  header {
+    gap: 4px;
+  }
+  #watch span {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  #sketchLink span {
+    display: none;
+  }
+}
+@media (max-width: 990px) {
+  header .brand {
+    font-size: 0;
+    min-width: auto;
+    border: 0;
+  }
+  #file i:last-child {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  #open span,
+  #samples i {
+    display: none;
+  }
+  header #samples {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 380px) {
+  body header {
+    gap: 1px;
+    padding-inline: 3px;
+  }
+  header .icon,
+  header .layerTool > .layerEye {
+    width: 25px;
+  }
+}
 #file b {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -819,8 +889,8 @@ pre {
   #right section {
     padding-inline: 13px;
   }
-  #watch span {
-    display: none;
+  .layerTool > .layerEye {
+    width: 28px;
   }
   header {
     gap: 3px;
@@ -856,11 +926,6 @@ pre {
   .bottomhint,
   .player .sub {
     display: none;
-  }
-  header .brand {
-    font-size: 0;
-    min-width: auto;
-    border: 0;
   }
   header {
     padding-inline: 8px;

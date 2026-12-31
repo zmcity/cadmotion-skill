@@ -42,20 +42,20 @@
         </svg>
         <span>剖面草图</span>
       </a>
-      <button id="rulerToggle" disabled title="智能测量 · M" aria-pressed="false" aria-label="智能测量">
-        <i data-i="ruler"></i><span>量尺</span><b id="rulerCount" hidden></b>
-      </button>
-      <button id="reviewToggle" disabled title="批注模式 · A" aria-pressed="false" aria-label="批注模式">
-        <i data-i="review"></i><span>批注</span><b id="reviewCount" hidden></b>
-      </button>
-      <button
-        id="reviewVisible"
-        class="icon"
-        hidden
-        data-i="eye"
-        aria-pressed="true"
-        title="隐藏批注"
-      ></button>
+      <div class="layerTool" role="group" aria-label="量尺">
+        <button id="rulerToggle" disabled title="智能测量 · M" aria-pressed="false" aria-label="智能测量">
+          <i data-i="ruler"></i><span>量尺</span><b id="rulerCount" hidden></b>
+        </button>
+        <button id="rulerEye" class="layerEye" disabled data-i="eye" aria-controls="rulerLayer"
+          aria-pressed="true" title="隐藏量尺标注"></button>
+      </div>
+      <div class="layerTool" role="group" aria-label="批注">
+        <button id="reviewToggle" disabled title="批注模式 · A" aria-pressed="false" aria-label="批注模式">
+          <i data-i="review"></i><span>批注</span><b id="reviewCount" hidden></b>
+        </button>
+        <button id="reviewVisible" class="layerEye" disabled data-i="eye" aria-controls="reviewLayer"
+          aria-pressed="true" title="隐藏批注"></button>
+      </div>
       <button id="capture" disabled title="复制当前视角和全部批注到剪贴板" aria-label="复制截图">
         <i data-i="camera"></i><span>复制截图</span>
       </button>
@@ -69,7 +69,9 @@
           <button data-example="owl">猫头鹰 · 可涂色白模</button>
         </div>
       </div>
-      <button id="open" class="primary"><i data-i="folder"></i>打开文件</button>
+      <button id="open" class="primary" title="打开文件" aria-label="打开文件">
+        <i data-i="folder"></i><span>打开文件</span>
+      </button>
       <button
         class="icon"
         id="togglePanel"

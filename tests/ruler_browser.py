@@ -62,12 +62,23 @@ def check(page, url, model):
 
     page.goto(url)
     expect(loc("#rulerToggle")).to_be_enabled(timeout=50000)
+    ruler_eye, review_eye = loc("#rulerEye"), loc("#reviewVisible")
+    for eye in (ruler_eye, review_eye):
+        expect(eye).to_be_visible()
+        expect(eye).to_be_enabled()
+        expect(eye).to_have_attribute("aria-pressed", "true")
     page.keyboard.press("m")
     expect(loc("#rulerHint")).to_contain_text("第一个")
     hit(554, 331, "圆心")
+    ruler_eye.click()
+    expect(loc("#rulerHint")).to_contain_text("选择第二项")
+    expect(loc("#rulerVisible")).to_have_text("显示量尺")
     hit(723, 402, "圆心")
     expect(cards.first).to_contain_text("30.000 mm")
     wait_save()
+    expect(ruler_eye).to_have_attribute("aria-pressed", "false")
+    loc("#rulerVisible").click()
+    expect(ruler_eye).to_have_attribute("aria-pressed", "true")
     cards.first.get_by_text("全隐").click()
     cards.first.locator("[data-field=d]").click()
     wait_save()
@@ -114,7 +125,35 @@ def check(page, url, model):
     loc("#reviewForm [type=submit]").click()
     expect(loc("#reviewStatus")).to_contain_text("已保存")
     assert comments()[0]["ruler"] == {"id": saved()[0]["id"], "fields": "x"}
+    before = saved(), comments()
+    review_eye.click()
+    expect(loc("#reviewToggle")).to_have_attribute("aria-pressed", "true")
+    expect(loc("#reviewList .body")).to_contain_text("X 30 mm")
+    # The canvas remains an input surface in edit mode. Existing marks must be gone.
+    page.wait_for_function("""() => {
+        const c = document.querySelector('#reviewLayer');
+        return !c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v => v);
+    }""")
     loc("#reviewDone").click()
+
+    def check_layers(rulers, notes):
+        for eye, layer, visible in (
+            (ruler_eye, "#rulerLayer", rulers),
+            (review_eye, "#reviewLayer", notes),
+        ):
+            expect(eye).to_have_attribute("aria-pressed", str(visible).lower())
+            expect(loc(layer)).to_be_visible(visible=visible)
+
+    check_layers(True, False)
+    ruler_eye.press("Space")
+    check_layers(False, False)
+    review_eye.press("Enter")
+    check_layers(False, True)
+    ruler_eye.click()
+    check_layers(True, True)
+    assert (saved(), comments()) == before
+    expect(loc("#reviewToggle")).to_have_attribute("aria-pressed", "false")
+    expect(loc("#rulerToggle")).to_have_attribute("aria-pressed", "false")
     capture("linked")
     for suffix in ["", ".cadmotion.json", ".cadmotion-rulers.json"]:
         shutil.copyfile(Path(str(model) + suffix), folder / ("Plate.py" + suffix))
