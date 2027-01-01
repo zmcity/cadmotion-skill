@@ -5,6 +5,7 @@ const {
   dialog,
   Menu,
   session,
+  shell,
   clipboard,
   ClipboardItem,
 } = require("electron");
@@ -28,6 +29,11 @@ let editor = null,
   exitCode = 0;
 const workers = new Set();
 const previewURLs = new WeakMap();
+const sources = new Set(
+  Object.values(JSON.parse(fs.readFileSync(path.join(cad, "materials.json"), "utf8")).materials)
+    .flatMap((record) => [record.source, record.comparison?.source, record.moisture_example?.source])
+    .filter((url) => url?.startsWith("https://")),
+);
 app.setName("CadMotion");
 app.setAppUserModelId("CadMotion.Desktop");
 function parse(argv) {
@@ -46,7 +52,8 @@ function parse(argv) {
   }
   const directory = path.resolve(args["output-dir"] || path.join(app.getPath("documents"), "CadMotion"));
   const name =
-    args.name || "section-" + new Date().toISOString().replace(/\D/g, "") + "-" + randomUUID().slice(0, 6);
+    args.name ||
+    "section-" + new Date().toISOString().replace(/\D/g, "") + "-" + randomUUID().slice(0, 6);
   if (
     !/^[\p{L}\p{N}_. -]{1,112}$/u.test(name) ||
     /^[. ]|[. ]$|^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name)
@@ -115,6 +122,7 @@ function windowFor(preview = false) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     const origin = previewURLs.get(win.webContents);
     if (origin && url === new URL("/sketch.html", origin).href) openEditor();
+    if (origin && sources.has(url)) shell.openExternal(url).catch((err) => error(err.message));
     return { action: "deny" };
   });
   return win;

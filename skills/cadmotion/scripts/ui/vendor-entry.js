@@ -13,6 +13,8 @@ export {
   BufferGeometry,
   BufferAttribute,
   MeshStandardMaterial,
+  MeshPhysicalMaterial,
+  EquirectangularReflectionMapping,
   MeshBasicMaterial,
   MeshNormalMaterial,
   LineBasicMaterial,
@@ -40,4 +42,5 @@ export {
   MathUtils,
 } from "three";
 export { OrbitControls } from "three/addons/controls/OrbitControls.js";
+export { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 export { MeshBVH } from "three-mesh-bvh";

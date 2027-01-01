@@ -142,6 +142,7 @@ def parser():
     view.add_argument("--no-open", action="store_true")
     for cmd, help_text in [
         ("check", "Inspect geometry and sample the motion timeline"),
+        ("materials", "Export material cards, overrides, units and missing data"),
         ("export", "Export a STEP assembly or one solid part as STL"),
         ("white", "Export one unpainted toy as a region-based 3MF or unified STL"),
     ]:
@@ -153,7 +154,9 @@ def parser():
             type=float,
             help="Normalized timeline position in [0,1], default is timeline start",
         )
-        if cmd == "check":
+        if cmd == "materials":
+            sub.add_argument("--report",type=Path,help="Save to a new JSON file")
+        elif cmd == "check":
             sub.add_argument(
                 "--samples", type=int, help="2..4097 evenly spaced frames plus markers"
             )

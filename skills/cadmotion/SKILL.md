@@ -1,6 +1,6 @@
 ---
 name: cadmotion
-description: 用 CadMotion 绘制二维剖面草图，读取手绘装配关系，或用 build123d 实时建模机械装配与玩具白模。支持三维预览、智能吸附点线面测距、独立显示 XYZ 分量与直线距离、批注截图、干涉检查、STEP、STL 和分区白模 3MF。Use for CAD measurement, sketches, design review and live modeling.
+description: 用 CadMotion 绘制二维剖面草图，读取手绘装配关系，或用 build123d 实时建模机械装配与玩具白模。支持材料物性、金属和透光外观、面板彩色图文与 UV 印刷、三维预览、智能吸附点线面测距、独立显示 XYZ 分量与直线距离、批注截图、干涉检查、STEP、STL 和分区白模 3MF。Use for CAD measurement, sketches, design review and live modeling.
 license: LicenseRef-MITNC-1.1. See LICENSE and the third-party notices in scripts/ui.
 ---
 
@@ -27,6 +27,12 @@ Windows 桌面版自带 Python 与 build123d。存在 `%LOCALAPPDATA%/CadMotion/
 有配色参考时，用 `color_code` 标注色号与色名，`color_hex` 附上六位 HEX。分区名示例为 `10603 青色 #0086D6 · 头发`。优先采用用户给定值。推荐厂商色号时核对相应系列的色卡，使用色卡 HEX 并注明近似匹配。只有设计色值时可单独标注 HEX，未确定配色时保留部位名。详见[玩具白模](references/paintable.md)。
 
 机械件的预览色用于区分零件、功能或运动关系。依照工程要求保留指定的材料或色号，保留独立零件和紧固件。颜色相同的件仍可独立运动，颜色变化本身也不足以决定分件。详见[机械建模与装配](references/modeling.md)。
+
+## 材料与面板图文
+
+通过 `show(..., material=..., appearance=..., layers=...)` 指定对象的材料、表面与平面图文。先用 `material_library()` 核对牌号，续改时检查同名 `.cadmotion-materials.json`。新建示例可用 `new finishes panel.py`。带图文的展示交付用 GLB。贴花厚度为零，正厚度图文是展示网格，需要制造的浮雕另建 CAD 实体。玩具白模的配色标签和实体材料分开处理。
+
+力学数据须说明方向、调湿、温度、加工条件和缺项。吸水率、湿胀系数与热胀系数单独管理。缺失系数保留待测，用户实测数据注明来源。用 `materials model.py --report materials.json` 导出物性记录，不宣称已做有限元计算。详见[材料、外观与 UV 图文](references/materials.md)。
 
 ## 设计评审
 

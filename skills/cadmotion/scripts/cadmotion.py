@@ -103,6 +103,22 @@ def _tags(values):
     return result
 
 
+def material_library():
+    """Return independent copies of the offline material cards, sources and unit schema."""
+    import copy
+    from cm_materials import LIBRARY
+
+    return copy.deepcopy(LIBRARY)
+
+
+def png_texture(path):
+    """Embed a local PNG in a model's image layer."""
+    import base64
+    from pathlib import Path
+
+    return "data:image/png;base64," + base64.b64encode(Path(path).read_bytes()).decode("ascii")
+
+
 def show(
     shape,
     *others,
@@ -113,6 +129,9 @@ def show(
     body_tags=(),
     tags=(),
     color=None,
+    material=None,
+    appearance=None,
+    layers=None,
     region=None,
     color_code=None,
     color_hex=None,
@@ -129,6 +148,7 @@ def show(
     group_tags and body_tags apply to all descendants. tags label this object only.
     region names an independently paintable area of a single toy, never a filament slot.
     color_code is an optional text hint for that region, e.g. "10603 青色".
+    material is a catalog id or a card override. appearance and layers control display only.
     color_hex is a separate #RRGGBB label. Neither hint changes the display material.
     """
     if _state is None:
@@ -163,6 +183,11 @@ def show(
     if sum(n * n for n in ax) < 1e-16:
         raise ValueError("Invalid joint axis")
     group_tags, body_tags, tags = map(_tags, (group_tags, body_tags, tags))
+    display = None
+    if material is not None or appearance is not None or layers is not None:
+        from cm_materials import style
+
+        display = style(material, appearance, layers)
     for obj in (shape, *others):
         _state["parts"].append(
             dict(
@@ -175,6 +200,7 @@ def show(
                 body_tags=body_tags,
                 tags=tags,
                 color=color,
+                style=display,
                 motion=motion,
                 pivot=_vec(pivot),
                 axis=ax,

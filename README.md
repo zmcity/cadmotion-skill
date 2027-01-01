@@ -22,6 +22,16 @@ Windows x64 桌面应用内置 Python 和 build123d。绘图窗口直接由 Elec
 
 ![直线滑台示例在远端工位的 CadMotion 预览](docs/cadmotion.png)
 
+## 材料与外观
+
+在三维预览的「示例」中打开「材料与面板印刷」。选中零件后点右侧「材料与外观」。可按对象指定材料、查阅数据来源和试验条件。支持多选批量修改。21 张离线材料卡覆盖拓竹 PLA Basic、PETG Basic、ABS、PA6-GF 干态与湿态，以及铜、黄铜、铝合金、钢、亚克力、玻璃、FR-4 基板和电子封装陶瓷。
+
+![材料、双色图文与透光视窗](docs/materials.png)
+
+外观可调颜色、纹理、金属度、粗糙度、清漆、透明度和透光类型。使用「图文 / UV」导入图片、设置文字分色和白墨打底。厚度为 0 时使用贴花，正值沿平面法线生成可见的立体图文。右上角菜单可导出 GLB 和材料 JSON。STEP、STL 和白模仍按原 CAD 实体导出。
+
+材料报告包含来源、单位、打印方向、实测覆盖和缺失项。力学及热湿长度变化仅作单因素估算，未提供有限元求解。查看[材料说明与脚本示例](skills/cadmotion/references/materials.md)了解标定方法、缺省值与输出边界。
+
 ## 多页展示
 
 在三维窗口左侧点「添加页」或顶部「打开文件」，可一次选中多个 STEP、STP、STL 或可信 Python 模型。每个文件独占一页。左侧缩略图显示模型和页码，右邻的模型树只对应当前页。点缩略图切换，拖动排序，点右上角的方格查看全部页面。也可以用 Page Up 和 Page Down 翻页。窗口较窄时点左上角的侧栏按钮展开页面。
@@ -146,6 +156,8 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 详见[环境与预览](skills/cadmotion/references/environment.md)、[建模与装配](skills/cadmotion/references/modeling.md)和[验证与交付](skills/cadmotion/references/validation.md)。
 
 ## 开发验证
+
+用 CAD 解释器运行 `python -B tests/materials.py` 检查材料卡、单位、估重和覆盖记录。用带 Playwright 的解释器运行 `python -B tests/materials_browser.py <CAD解释器路径>` 验证热湿标定、图文、厚度、保存重开、材料报告和 GLB。前端依赖固定为 Three.js 0.174.0 和 three-mesh-bvh 0.9.0，可在依赖所在目录用 esbuild 0.25.12 对 `vendor-entry.js` 执行 `--bundle --format=esm --minify --legal-comments=eof`，输出为 `three.js`。
 
 用带 Playwright 的解释器运行 `python -B tests/pages_browser.py <CAD解释器路径>`，验证缩略图、排序、同名文件、页面切换、视角与参数隔离、错误恢复和关闭页面。
 

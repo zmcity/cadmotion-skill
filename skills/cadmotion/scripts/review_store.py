@@ -224,7 +224,8 @@ def validate_tree(items):
 
 
 class ReviewStore:
-    def __init__(self, demos, *, suffix=".cadmotion.json", version=FORMAT, validator=validate):
+    def __init__(self, demos, *, suffix=".cadmotion.json", version=FORMAT, validator=validate, limit=MAX_BYTES):
+        self.limit = limit
         self.suffix, self.version, self.validator = suffix, version, validator
         # Never save sample reviews into the installed skill.
         self.samples = {path.resolve(): b"" for path in demos}
@@ -241,10 +242,10 @@ class ReviewStore:
                 raise ValueError("记录文件是符号链接，已停止读写")
             try:
                 with sidecar.open("rb") as f:
-                    raw = f.read(MAX_BYTES + 1)
+                    raw = f.read(self.limit + 1)
             except FileNotFoundError:
                 raw = b""
-        if len(raw) > MAX_BYTES:
+        if len(raw) > self.limit:
             raise ValueError("记录文件过大")
         extra = {}
         if raw:
@@ -275,7 +276,7 @@ class ReviewStore:
             separators=(",", ":"),
             allow_nan=False,
         ).encode("utf-8")
-        if len(raw) > MAX_BYTES:
+        if len(raw) > self.limit:
             raise ValueError("批注数据过大，请减少笔迹")
         if demo:
             self.samples[path] = raw

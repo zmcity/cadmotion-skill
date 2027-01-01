@@ -2,6 +2,15 @@
 
 Windows x64 便携应用。完整解压到短路径后打开 `CadMotion.exe`。保留整个文件夹。二维绘图由 Electron 直接运行。三维预览与命令行使用随包的 CPython 3.14.6、build123d 0.15.0 和 manifold3d。使用时无需安装 Python、Node.js 或其他运行库管理器。
 
+## 材料与外观
+
+「示例 → 材料与面板印刷」可直接预览带透明视窗的铝合金面板。选中零件，在右侧点「材料与外观」。
+
+- 「材料」提供离线牌号数据、来源与试验条件。单轴弹性、热胀和湿胀可在「长度变化」中估算，空缺系数可用实测长度差标定。吸水率是质量变化，不能直接当作尺寸变化。当前版本不执行有限元计算。
+- 「外观」可调颜色、表面纹理、金属度、粗糙度、透明度、清透、有色或磨砂透光。光学厚度只作用于渲染。
+- 「图文 / UV」支持彩色文字和本地 PNG、JPEG、WebP。用「点选模型面」确定中心。图层厚度 0 mm 为贴花，正数生成沿法线凸起的网格。点击「应用」保存。对自己的模型，修改保存在同名 .cadmotion-materials.json 中，移动模型时一并保留。
+- 右上角菜单可导出当前可见零件的 GLB 或整页的材料 JSON。正厚度图文包含在 GLB 和预览外形尺寸中，不参与原始实体的干涉检查、估重、精确测量和 STEP/STL 导出。程序纹理仅在 CadMotion 中完整显示。实心质量估算不含打印填充和图文。
+
 ## 多页预览
 
 点左侧「添加页」或顶部「打开文件」可多选模型。页面栏在模型树左侧，按顺序显示缩略图和文件名。拖动缩略图调整顺序，点方格按钮查看全部页面，点窗口左上角的侧栏按钮收起或展开。Page Up / Page Down 可前后翻页。点击 × 关闭页面，保留模型文件。
@@ -34,6 +43,7 @@ Windows x64 便携应用。完整解压到短路径后打开 `CadMotion.exe`。�
 .\CadMotion.exe --preview ".\plate.step" ".\cover.stl" ".\slide.py"
 .\CadMotionCLI.cmd doctor
 .\CadMotionCLI.cmd check .\plate.py
+.\CadMotionCLI.cmd materials .\plate.py --report .\plate-materials.json
 ```
 
 ## Harness 调用

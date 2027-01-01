@@ -618,6 +618,8 @@ export function createReview(view) {
   }
   $("reviewCancel").onclick = $("reviewClose").onclick = () => dialog.close();
   dialog.onclose = () => {
+    // A queued close from the previous note can arrive after the next editor opens.
+    if (dialog.open) return;
     pending = null;
     if (editing) refresh();
     invalidate();

@@ -1,0 +1,838 @@
+{
+  "schema": "cadmotion-library-v1",
+  "fields": {
+    "density": {
+      "label": "密度",
+      "unit": "kg/m³",
+      "group": "基础物性",
+      "axes": "",
+      "min": 0.001,
+      "max": 50000
+    },
+    "young": {
+      "label": "杨氏模量",
+      "unit": "MPa",
+      "group": "力学性能",
+      "axes": "normal",
+      "min": 0.001,
+      "max": 100000000.0
+    },
+    "poisson": {
+      "label": "泊松比",
+      "unit": "1",
+      "group": "力学性能",
+      "axes": "pair",
+      "min": -0.999,
+      "max": 0.999
+    },
+    "shear": {
+      "label": "剪切模量",
+      "unit": "MPa",
+      "group": "力学性能",
+      "axes": "pair",
+      "min": 0.001,
+      "max": 100000000.0
+    },
+    "tensile": {
+      "label": "抗拉强度",
+      "unit": "MPa",
+      "group": "力学性能",
+      "axes": "normal",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "yield": {
+      "label": "屈服强度",
+      "unit": "MPa",
+      "group": "力学性能",
+      "axes": "normal",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "elongation": {
+      "label": "断裂伸长率",
+      "unit": "%",
+      "group": "力学性能",
+      "axes": "normal",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "flex_mod": {
+      "label": "弯曲模量",
+      "unit": "MPa",
+      "group": "力学性能",
+      "axes": "normal",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "flex": {
+      "label": "弯曲强度",
+      "unit": "MPa",
+      "group": "力学性能",
+      "axes": "normal",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "impact": {
+      "label": "冲击强度",
+      "unit": "kJ/m²",
+      "group": "力学性能",
+      "axes": "normal",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "alpha": {
+      "label": "线膨胀系数 α",
+      "unit": "µm/(m·K)",
+      "group": "温度与长度",
+      "axes": "normal",
+      "min": -100000.0,
+      "max": 100000.0
+    },
+    "conductivity": {
+      "label": "热导率",
+      "unit": "W/(m·K)",
+      "group": "温度与长度",
+      "axes": "",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "tg": {
+      "label": "玻璃化温度",
+      "unit": "°C",
+      "group": "温度与长度",
+      "axes": "",
+      "min": -273.15,
+      "max": 10000.0
+    },
+    "melt": {
+      "label": "熔融温度",
+      "unit": "°C",
+      "group": "温度与长度",
+      "axes": "",
+      "min": -273.15,
+      "max": 10000.0
+    },
+    "hdt045": {
+      "label": "热变形 · 0.45 MPa",
+      "unit": "°C",
+      "group": "温度与长度",
+      "axes": "",
+      "min": -273.15,
+      "max": 10000.0
+    },
+    "hdt18": {
+      "label": "热变形 · 1.8 MPa",
+      "unit": "°C",
+      "group": "温度与长度",
+      "axes": "",
+      "min": -273.15,
+      "max": 10000.0
+    },
+    "vicat": {
+      "label": "维卡软化温度",
+      "unit": "°C",
+      "group": "温度与长度",
+      "axes": "",
+      "min": -273.15,
+      "max": 10000.0
+    },
+    "water": {
+      "label": "吸水率 · 质量",
+      "unit": "%",
+      "group": "湿度与长度",
+      "axes": "",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "beta": {
+      "label": "湿胀系数 β · 相对湿度",
+      "unit": "µm/m / %RH",
+      "group": "湿度与长度",
+      "axes": "normal",
+      "min": -100000.0,
+      "max": 100000.0
+    },
+    "cme": {
+      "label": "湿胀系数 · 含水率",
+      "unit": "µm/m / wt%",
+      "group": "湿度与长度",
+      "axes": "normal",
+      "min": -1000000.0,
+      "max": 1000000.0
+    },
+    "epsilon": {
+      "label": "相对介电常数",
+      "unit": "1",
+      "group": "基础物性",
+      "axes": "",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "resistivity": {
+      "label": "电阻率",
+      "unit": "nΩ·m",
+      "group": "基础物性",
+      "axes": "",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "notched_xy": {
+      "label": "缺口冲击强度 XY",
+      "unit": "kJ/m²",
+      "group": "力学性能",
+      "axes": "",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "alpha_post_z": {
+      "label": "Tg 以上 Z 向线膨胀系数",
+      "unit": "µm/(m·K)",
+      "group": "温度与长度",
+      "axes": "",
+      "min": 0,
+      "max": 100000000.0
+    },
+    "combined": {
+      "label": "热湿总伸缩预留参考",
+      "unit": "mm/m",
+      "group": "湿度与长度",
+      "axes": "",
+      "min": 0,
+      "max": 100000000.0
+    }
+  },
+  "materials": {
+    "pla-basic": {
+      "name": "Bambu PLA Basic",
+      "family": "3D 打印耗材",
+      "layout": "printed",
+      "source": "https://wiki.bambulab.com/filament-acc/abs-asa-pc/bambu_pla_basic_technical_data_sheet.pdf",
+      "condition": "拓竹 TDS V3.0 · 喷嘴 220 °C / 热床 35 °C / 200 mm/s · 55 °C 退火干燥 8 h · 100% 填充 · 拉伸 ISO 527，弯曲 ISO 178，冲击 ISO 179。吸水率为 25 °C、55% RH 下的饱和值。",
+      "appearance": {
+        "color": "#258778",
+        "texture": "fdm",
+        "roughness": 0.43,
+        "metalness": 0,
+        "scale": 0.2
+      },
+      "values": {
+        "density": 1240,
+        "water": 0.43,
+        "young_xy": 2580,
+        "young_z": 2060,
+        "tensile_xy": 35,
+        "tensile_z": 31,
+        "elongation_xy": 12.2,
+        "elongation_z": 7.5,
+        "flex_mod_xy": 2750,
+        "flex_mod_z": 2370,
+        "flex_xy": 76,
+        "flex_z": 59,
+        "impact_xy": 26.6,
+        "impact_z": 13.8,
+        "tg": 60,
+        "melt": 160,
+        "vicat": 57,
+        "hdt045": 57,
+        "hdt18": 54,
+        "notched_xy": 7.9
+      },
+      "spread": {
+        "young_xy": 220,
+        "young_z": 170,
+        "tensile_xy": 4,
+        "tensile_z": 3,
+        "elongation_xy": 1.8,
+        "elongation_z": 1.3,
+        "flex_mod_xy": 160,
+        "flex_mod_z": 150,
+        "flex_xy": 5,
+        "flex_z": 6,
+        "impact_xy": 2.8,
+        "impact_z": 0.9,
+        "notched_xy": 1.2
+      },
+      "comparison": {
+        "property": "alpha",
+        "value": 79,
+        "spread": 16.2,
+        "source": "https://doi.org/10.34117/bjdv12n11-009",
+        "condition": "同类树脂 FDM 试样，15–55 °C、0°、实心。仅供比较，未作为拓竹牌号参数。"
+      }
+    },
+    "petg-basic": {
+      "name": "Bambu PETG Basic",
+      "family": "3D 打印耗材",
+      "layout": "printed",
+      "source": "https://store.bblcdn.com/s7/default/696ec1d873084d049c735f3defc4610c/Bambu_PETG_Basic_Technical_Data_Sheet.pdf",
+      "condition": "拓竹 TDS V3.0 · 现行配方 · X1-Carbon · 255 / 70 °C · 150 mm/s · 100% 填充 · 拉伸 ISO 527，弯曲 ISO 178，冲击 ISO 179。吸水率为 25 °C、55% RH 下的饱和值。",
+      "appearance": {
+        "color": "#3293C5",
+        "texture": "fdm",
+        "roughness": 0.43,
+        "metalness": 0,
+        "scale": 0.2
+      },
+      "values": {
+        "density": 1250,
+        "water": 0.45,
+        "young_xy": 2780,
+        "young_z": 2550,
+        "tensile_xy": 51,
+        "tensile_z": 35,
+        "elongation_xy": 9.5,
+        "elongation_z": 5.2,
+        "flex_mod_xy": 1950,
+        "flex_mod_z": 1740,
+        "flex_xy": 75,
+        "flex_z": 56,
+        "impact_xy": 34.2,
+        "impact_z": 10.5,
+        "tg": 69,
+        "vicat": 69,
+        "hdt045": 71,
+        "hdt18": 68
+      },
+      "spread": {
+        "young_xy": 65,
+        "young_z": 100,
+        "tensile_xy": 1,
+        "tensile_z": 6,
+        "elongation_xy": 0.7,
+        "elongation_z": 1.4,
+        "flex_mod_xy": 50,
+        "flex_mod_z": 40,
+        "flex_xy": 3,
+        "flex_z": 4,
+        "impact_xy": 4.1,
+        "impact_z": 1.8
+      },
+      "comparison": {
+        "property": "alpha",
+        "value": 79.8,
+        "spread": 2.1,
+        "source": "https://doi.org/10.34117/bjdv12n11-009",
+        "condition": "同类树脂 FDM 试样，15–55 °C、0°、实心。仅供比较，未作为拓竹牌号参数。"
+      }
+    },
+    "abs": {
+      "name": "Bambu ABS",
+      "family": "3D 打印耗材",
+      "layout": "printed",
+      "source": "https://wiki.bambulab.com/filament-acc/abs-asa-pc/bambu_abs_technical_data_sheet_v3.pdf",
+      "condition": "拓竹 TDS V3.0 · 喷嘴 260 °C / 热床 80 °C / 200 mm/s · 80 °C 退火干燥 12 h · 100% 填充 · 拉伸 ISO 527，弯曲 ISO 178，冲击 ISO 179。吸水率为 25 °C、55% RH 下的饱和值。",
+      "appearance": {
+        "color": "#E28442",
+        "texture": "fdm",
+        "roughness": 0.43,
+        "metalness": 0,
+        "scale": 0.2
+      },
+      "values": {
+        "density": 1050,
+        "water": 0.65,
+        "young_xy": 2200,
+        "young_z": 1960,
+        "tensile_xy": 33,
+        "tensile_z": 28,
+        "elongation_xy": 10.5,
+        "elongation_z": 4.7,
+        "flex_mod_xy": 1880,
+        "flex_mod_z": 1590,
+        "flex_xy": 62,
+        "flex_z": 39,
+        "impact_xy": 39.3,
+        "impact_z": 7.4,
+        "vicat": 94,
+        "hdt045": 87,
+        "hdt18": 84,
+        "notched_xy": 21.5
+      },
+      "spread": {
+        "young_xy": 190,
+        "young_z": 110,
+        "tensile_xy": 3,
+        "tensile_z": 2,
+        "elongation_xy": 1,
+        "elongation_z": 0.8,
+        "flex_mod_xy": 110,
+        "flex_mod_z": 100,
+        "flex_xy": 4,
+        "flex_z": 4,
+        "impact_xy": 3.6,
+        "impact_z": 1.2,
+        "notched_xy": 2.2
+      },
+      "comparison": {
+        "property": "alpha",
+        "value": 96,
+        "spread": 6.9,
+        "source": "https://doi.org/10.34117/bjdv12n11-009",
+        "condition": "同类树脂 FDM 试样，15–55 °C、0°、实心。仅供比较，未作为拓竹牌号参数。"
+      }
+    },
+    "pa6-gf": {
+      "name": "Bambu PA6-GF · 干态",
+      "family": "3D 打印耗材",
+      "layout": "printed",
+      "source": "https://wiki.bambulab.com/filament-acc/absgf-pa6gf/bambu_pa6-gf_technical_data_sheet.pdf",
+      "condition": "拓竹 TDS V1.0 · 喷嘴 265 °C / 热床 100 °C / 100 mm/s · 80 °C 退火干燥 12 h · 100% 填充 · 拉伸 ISO 527，弯曲 ISO 178，冲击 ISO 179。吸水率为 25 °C、55% RH 下的饱和值。",
+      "appearance": {
+        "color": "#46515A",
+        "texture": "fiber",
+        "roughness": 0.65,
+        "metalness": 0,
+        "scale": 0.2
+      },
+      "values": {
+        "density": 1140,
+        "water": 2.56,
+        "young_xy": 2850,
+        "young_z": 1950,
+        "tensile_xy": 75,
+        "tensile_z": 27,
+        "elongation_xy": 3.9,
+        "elongation_z": 2.3,
+        "flex_mod_xy": 3670,
+        "flex_mod_z": 2300,
+        "flex_xy": 120,
+        "flex_z": 51,
+        "impact_xy": 27.2,
+        "impact_z": 4.1,
+        "tg": 67,
+        "melt": 219,
+        "vicat": 210,
+        "hdt045": 182,
+        "hdt18": 158,
+        "notched_xy": 7.2
+      },
+      "spread": {
+        "young_xy": 260,
+        "young_z": 210,
+        "tensile_xy": 6,
+        "tensile_z": 5,
+        "elongation_xy": 0.8,
+        "elongation_z": 0.7,
+        "flex_mod_xy": 140,
+        "flex_mod_z": 120,
+        "flex_xy": 6,
+        "flex_z": 5,
+        "impact_xy": 2.2,
+        "impact_z": 0.7,
+        "notched_xy": 2.3
+      }
+    },
+    "pa6-gf-wet": {
+      "name": "Bambu PA6-GF · 湿态",
+      "family": "3D 打印耗材",
+      "layout": "printed",
+      "source": "https://us.store.bambulab.com/products/pa6-gf",
+      "condition": "拓竹湿态对比表，调湿条件未详。仅收录标明湿态的项目，未借用干态弹性常数。",
+      "appearance": {
+        "color": "#46515A",
+        "texture": "fiber",
+        "roughness": 0.65,
+        "metalness": 0
+      },
+      "values": {
+        "impact_xy": 55.8,
+        "flex_xy": 71,
+        "flex_z": 33,
+        "flex_mod_xy": 2120
+      }
+    },
+    "cu110": {
+      "name": "C11000 · 导线铜 OS050",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://alloys.copper.org/alloy/C11000",
+      "condition": "ETP 铜线，晶粒 0.050 mm，线径 0.08 in。E、G 由 ksi 换算，α 为 20–100 °C 平均。",
+      "appearance": {
+        "color": "#C8794C",
+        "texture": "brushed",
+        "roughness": 0.26,
+        "metalness": 0.93
+      },
+      "values": {
+        "density": 8910,
+        "young": 117211,
+        "shear": 44126,
+        "tensile": 241.3,
+        "elongation": 35,
+        "alpha": 16.92,
+        "conductivity": 391.2
+      }
+    },
+    "cu110-hard": {
+      "name": "C11000 · 硬拉铜线 H04",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://alloys.copper.org/alloy/C11000",
+      "condition": "ETP 硬拉铜线，线径 0.08 in，α 为 20–100 °C 平均。",
+      "appearance": {
+        "color": "#BE6D43",
+        "texture": "brushed",
+        "roughness": 0.31,
+        "metalness": 0.94
+      },
+      "values": {
+        "density": 8910,
+        "young": 117211,
+        "shear": 44126,
+        "tensile": 379.2,
+        "elongation": 1.5,
+        "alpha": 16.92,
+        "conductivity": 391.2
+      }
+    },
+    "al6061-t6": {
+      "name": "6061-T6 · CNC 铝合金",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://www.matweb.com/search/datasheet_print.aspx?matguid=b8d536e0b9b54bd7b69e4124d8f1d20a",
+      "condition": "典型值。泊松比、剪切模量为相近合金估值。伸长率对应 1.59 mm 厚，α 为 20–100 °C 平均。",
+      "appearance": {
+        "color": "#CAD2DB",
+        "texture": "brushed",
+        "roughness": 0.29,
+        "metalness": 0.91
+      },
+      "values": {
+        "density": 2700,
+        "young": 68900,
+        "shear": 26000,
+        "poisson": 0.33,
+        "tensile": 310,
+        "yield": 276,
+        "elongation": 12,
+        "alpha": 23.6,
+        "conductivity": 167,
+        "resistivity": 39.9
+      }
+    },
+    "brass260": {
+      "name": "C26000 · 黄铜棒 OS050",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://alloys.copper.org/alloy/C26000",
+      "condition": "名义晶粒 0.050 mm 棒材，屈服为 0.5% 伸长值。α 为 20–300 °C 平均。",
+      "appearance": {
+        "color": "#D9AC57",
+        "texture": "brushed",
+        "roughness": 0.27,
+        "metalness": 0.9
+      },
+      "values": {
+        "density": 8530,
+        "young": 110316,
+        "shear": 41369,
+        "tensile": 330.95,
+        "yield": 110.32,
+        "elongation": 65,
+        "alpha": 19.98,
+        "conductivity": 121.15
+      }
+    },
+    "ss304": {
+      "name": "304 · 奥氏体不锈钢",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://www.azom.com/article.aspx?ArticleID=965",
+      "condition": "退火态物性，抗拉、0.2% 屈服及伸长率为下限，标距 50 mm，α 为 0–100 °C 平均。",
+      "appearance": {
+        "color": "#B4BEC5",
+        "texture": "brushed",
+        "roughness": 0.25,
+        "metalness": 0.95
+      },
+      "values": {
+        "density": 8000,
+        "young": 193000,
+        "tensile": 515,
+        "yield": 205,
+        "elongation": 40,
+        "alpha": 17.2,
+        "conductivity": 16.2,
+        "resistivity": 720
+      }
+    },
+    "steel1020": {
+      "name": "AISI 1020 · 低碳钢",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://www.azom.com/article.aspx?ArticleID=9145",
+      "condition": "冷轧态。标距 50 mm，G 为钢类参考，α 为 0–100 °C 平均。齿面或链节需另核热处理与疲劳数据。",
+      "appearance": {
+        "color": "#A1AAB4",
+        "texture": "machined",
+        "roughness": 0.32,
+        "metalness": 0.86
+      },
+      "values": {
+        "density": 7870,
+        "young": 205000,
+        "tensile": 420,
+        "yield": 350,
+        "poisson": 0.29,
+        "shear": 80000,
+        "elongation": 15,
+        "alpha": 11.7
+      }
+    },
+    "steel1045": {
+      "name": "AISI 1045 · 齿轮 / 轴",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://www.azom.com/article.aspx?ArticleID=9153",
+      "condition": "冷轧态。标距 50 mm，G 为钢类参考，α 为 0–100 °C 平均。齿面或链节需另核热处理与疲劳数据。",
+      "appearance": {
+        "color": "#A1AAB4",
+        "texture": "machined",
+        "roughness": 0.32,
+        "metalness": 0.86
+      },
+      "values": {
+        "density": 7870,
+        "young": 200000,
+        "tensile": 585,
+        "yield": 450,
+        "poisson": 0.29,
+        "shear": 80000,
+        "elongation": 12,
+        "alpha": 11.2
+      }
+    },
+    "steel4140": {
+      "name": "AISI 4140 · 链轮 / 链销",
+      "family": "金属",
+      "layout": "iso",
+      "source": "https://www.azom.com/article.aspx?ArticleID=6769",
+      "condition": "钢种参考，热处理状态须复核。E 取 190–210 GPa、ν 取 0.27–0.30 的区间中点。标距 50 mm，G 为钢类参考，α 为 0–100 °C 平均。齿面或链节需另核热处理与疲劳数据。",
+      "appearance": {
+        "color": "#707F8D",
+        "texture": "machined",
+        "roughness": 0.32,
+        "metalness": 0.86
+      },
+      "values": {
+        "density": 7850,
+        "young": 200000,
+        "tensile": 655,
+        "yield": 415,
+        "poisson": 0.285,
+        "shear": 80000,
+        "elongation": 25.7,
+        "alpha": 12.2
+      }
+    },
+    "pmma-gs": {
+      "name": "PMMA · 浇铸亚克力 GS",
+      "family": "面板",
+      "layout": "iso",
+      "source": "https://www.plexiglas.de/files/plexiglas-content/pdf/technische-informationen/211-1-PLEXIGLAS-GS-XT-EN.pdf",
+      "condition": "PLEXIGLAS · 23 °C、50% RH，短时拉伸模量。α 为 0–50 °C。吸水率为浸泡最大质量增量。热湿总预留值不可单独用作湿胀系数。",
+      "appearance": {
+        "color": "#DDF5FF",
+        "texture": "smooth",
+        "roughness": 0.1,
+        "metalness": 0,
+        "optics": "clear",
+        "transmission": 0.91,
+        "ior": 1.49
+      },
+      "values": {
+        "density": 1190,
+        "young": 3300,
+        "tensile": 80,
+        "elongation": 5.5,
+        "flex": 115,
+        "impact": 15,
+        "alpha": 70,
+        "conductivity": 0.19,
+        "water": 2.1,
+        "combined": 5
+      },
+      "moisture_example": {
+        "source": "https://acrylite-help.m-chemical.co.jp/%E3%82%A2%E3%82%AF%E3%83%AA%E3%83%A9%E3%82%A4%E3%83%88%E3%81%AE%E5%90%B8%E6%B0%B4%E3%83%BB%E4%B9%BE%E7%87%A5%E7%89%B9%E6%80%A7-67aea684fddb9b8063ee6df9",
+        "change_percent": 0.15,
+        "condition": "另牌号 ACRYLITE 的示例：从全干到室温、约 60–70% RH 长期平衡，伸长约 0.15%。不是本牌号的湿胀系数。"
+      }
+    },
+    "pmma-xt": {
+      "name": "PMMA · 挤出亚克力 XT",
+      "family": "面板",
+      "layout": "iso",
+      "source": "https://www.plexiglas.de/files/plexiglas-content/pdf/technische-informationen/211-1-PLEXIGLAS-GS-XT-EN.pdf",
+      "condition": "PLEXIGLAS · 23 °C、50% RH，短时拉伸模量。α 为 0–50 °C。吸水率为浸泡最大质量增量。热湿总预留值不可单独用作湿胀系数。",
+      "appearance": {
+        "color": "#DDF5FF",
+        "texture": "smooth",
+        "roughness": 0.1,
+        "metalness": 0,
+        "optics": "clear",
+        "transmission": 0.91,
+        "ior": 1.49
+      },
+      "values": {
+        "density": 1190,
+        "young": 3300,
+        "tensile": 72,
+        "elongation": 4.5,
+        "flex": 105,
+        "impact": 15,
+        "alpha": 70,
+        "conductivity": 0.19,
+        "water": 2.1,
+        "combined": 5
+      },
+      "moisture_example": {
+        "source": "https://acrylite-help.m-chemical.co.jp/%E3%82%A2%E3%82%AF%E3%83%AA%E3%83%A9%E3%82%A4%E3%83%88%E3%81%AE%E5%90%B8%E6%B0%B4%E3%83%BB%E4%B9%BE%E7%87%A5%E7%89%B9%E6%80%A7-67aea684fddb9b8063ee6df9",
+        "change_percent": 0.15,
+        "condition": "另牌号 ACRYLITE 的示例：从全干到室温、约 60–70% RH 长期平衡，伸长约 0.15%。不是本牌号的湿胀系数。"
+      }
+    },
+    "glass-float": {
+      "name": "钠钙玻璃 · 退火浮法",
+      "family": "面板",
+      "layout": "iso",
+      "source": "https://www.pilkington.com/-/media/pilkington/site-content/usa/window-manufacturers/technical-bulletins/ats-129---properties-of-soda-lime-silica-float-glass.pdf",
+      "condition": "Pilkington ATS-129 · 弯曲值是 50% 破坏概率的平均断裂应力，不是许用应力。α 为 75–575 °F 平均。",
+      "appearance": {
+        "color": "#CFEFEB",
+        "texture": "smooth",
+        "roughness": 0.06,
+        "metalness": 0,
+        "optics": "clear",
+        "transmission": 0.95,
+        "ior": 1.523
+      },
+      "values": {
+        "density": 2500,
+        "young": 72000,
+        "shear": 30000,
+        "poisson": 0.22,
+        "flex": 41,
+        "alpha": 8.3,
+        "conductivity": 0.937
+      }
+    },
+    "glass-tempered": {
+      "name": "钠钙玻璃 · 钢化",
+      "family": "面板",
+      "layout": "iso",
+      "source": "https://www.pilkington.com/-/media/pilkington/site-content/usa/window-manufacturers/technical-bulletins/ats-129---properties-of-soda-lime-silica-float-glass.pdf",
+      "condition": "Pilkington ATS-129 · 弯曲值是 50% 破坏概率的平均断裂应力，不是许用应力。α 为 75–575 °F 平均。",
+      "appearance": {
+        "color": "#CFEFEB",
+        "texture": "smooth",
+        "roughness": 0.06,
+        "metalness": 0,
+        "optics": "clear",
+        "transmission": 0.95,
+        "ior": 1.523
+      },
+      "values": {
+        "density": 2500,
+        "young": 72000,
+        "shear": 30000,
+        "poisson": 0.22,
+        "flex": 165,
+        "alpha": 8.3,
+        "conductivity": 0.937
+      }
+    },
+    "fr4-370hr": {
+      "name": "FR-4 · Isola 370HR",
+      "family": "PCB 基材",
+      "layout": "laminate",
+      "source": "https://www.isola-group.com/pcb-laminates-prepreg/370hr/",
+      "condition": "裸层压板，X 纵向 / Y 横向。厂商 E 按 ASTM D790 列示，由 ksi 换算。泊松比按纵 / 横报告。α 为 Tg 以下，吸湿 IPC 2.6.2.1A，介电常数 2 GHz。整板另需铜厚、铺层、器件及焊点。",
+      "appearance": {
+        "color": "#12684E",
+        "texture": "weave",
+        "roughness": 0.36,
+        "metalness": 0,
+        "clearcoat": 0.4
+      },
+      "values": {
+        "young_x": 25814,
+        "young_y": 21912,
+        "tensile_x": 385,
+        "tensile_y": 245,
+        "flex_x": 620,
+        "flex_y": 531,
+        "poisson_xy": 0.177,
+        "poisson_yx": 0.171,
+        "alpha_x": 13,
+        "alpha_y": 14,
+        "alpha_z": 45,
+        "alpha_post_z": 230,
+        "tg": 180,
+        "water": 0.15,
+        "epsilon": 4.04,
+        "conductivity": 0.4
+      }
+    },
+    "alumina-a476": {
+      "name": "氧化铝 Al₂O₃ · A476",
+      "family": "电子封装陶瓷",
+      "layout": "iso",
+      "source": "https://global.kyocera.com/prdct/semicon/search_material/detail/material_property.html",
+      "condition": "KYOCERA 封装 / 基板材料。α 为室温至 400 °C 平均，介电常数 1 MHz。弯曲强度不能代替断裂韧性或许用应力。",
+      "appearance": {
+        "color": "#F2EEE2",
+        "texture": "satin",
+        "roughness": 0.51,
+        "metalness": 0
+      },
+      "values": {
+        "young": 320000,
+        "flex": 350,
+        "alpha": 7.2,
+        "conductivity": 24,
+        "epsilon": 9.4
+      }
+    },
+    "aln-170": {
+      "name": "氮化铝 AlN170",
+      "family": "电子封装陶瓷",
+      "layout": "iso",
+      "source": "https://global.kyocera.com/prdct/semicon/search_material/detail/material_property.html",
+      "condition": "KYOCERA 封装 / 基板材料。α 为室温至 400 °C 平均，介电常数 1 MHz。弯曲强度不能代替断裂韧性或许用应力。",
+      "appearance": {
+        "color": "#979B9D",
+        "texture": "satin",
+        "roughness": 0.51,
+        "metalness": 0
+      },
+      "values": {
+        "young": 320000,
+        "flex": 450,
+        "alpha": 4.6,
+        "conductivity": 170,
+        "epsilon": 8.5
+      }
+    },
+    "ltcc-gl773": {
+      "name": "低温共烧陶瓷 · GL773",
+      "family": "电子封装陶瓷",
+      "layout": "iso",
+      "source": "https://global.kyocera.com/prdct/semicon/search_material/detail/material_property.html",
+      "condition": "KYOCERA 封装 / 基板材料。α 为室温至 400 °C 平均，介电常数 1 MHz。弯曲强度不能代替断裂韧性或许用应力。",
+      "appearance": {
+        "color": "#749684",
+        "texture": "satin",
+        "roughness": 0.51,
+        "metalness": 0
+      },
+      "values": {
+        "young": 95000,
+        "flex": 280,
+        "alpha": 11.7,
+        "conductivity": 1.9,
+        "epsilon": 5.7
+      }
+    }
+  }
+}

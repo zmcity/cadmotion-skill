@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/assembly_tree.css" />
     <link rel="stylesheet" href="/ruler.css" />
     <link rel="stylesheet" href="/pages.css" />
+    <link rel="stylesheet" href="/materials.css" />
   </head>
   <body>
     <header>
@@ -65,6 +66,7 @@
       <div class="drop">
         <button id="samples">示例 <i data-i="down"></i></button>
         <div class="menu" id="sampleMenu" hidden>
+          <button data-example="finishes">材料与面板印刷</button>
           <button data-example="carriage">直线滑台与拆装</button>
           <button data-example="start">参数化安装板</button>
           <button data-example="crank">曲柄滑块机构</button>
@@ -84,6 +86,9 @@
       <div class="drop">
         <button class="icon" id="more" data-i="more" title="导出与服务选项"></button>
         <div class="menu" id="commands" hidden>
+          <button id="openMaterials"><i data-i="finish"></i>材料与外观</button>
+          <button id="saveAppearance"><i data-i="cube"></i>导出外观与图文 GLB</button>
+          <button id="saveMaterials"><i data-i="download"></i>导出材料数据 JSON</button>
           <button id="closePage"><i data-i="x"></i>关闭当前页</button>
           <button id="edit"><i data-i="code"></i>编辑源文件</button
           ><button id="export"><i data-i="download"></i>导出当前姿态 STEP</button
@@ -265,10 +270,31 @@
           <button id="reviewRetry" hidden>重新保存</button>
           <div id="reviewList"></div>
         </section>
+        <section id="materialPanel" hidden aria-label="编辑材料与外观">
+          <div class="matHead">
+            <div class="heading"><h2>材料与外观</h2><span class="space"></span><button id="matExit" class="icon" data-i="x" aria-label="取消编辑" title="取消编辑"></button></div>
+            <select id="matPart" aria-label="编辑对象"></select>
+            <div class="matTabs"><button data-mat-tab="physical">材料</button><button data-mat-tab="look">外观</button><button data-mat-tab="art">图文 / UV</button></div>
+          </div>
+          <div id="matScroll">
+            <div id="physicalTab">
+              <label class="matStack">材料类型与牌号<select id="matGrade" aria-label="材料牌号"></select></label>
+              <div id="matPropertyEditor"></div>
+            </div>
+            <div id="lookTab" hidden></div>
+            <div id="artTab" hidden>
+              <div class="matAdd"><button id="addText">＋ 文字</button><label>＋ 图片<input type="file" accept="image/png,image/jpeg,image/webp" id="addImage" aria-label="导入图片" /></label></div>
+              <div id="layerList"></div><div id="layerEditor"></div>
+            </div>
+          </div>
+          <div class="matFoot"><div id="matMessage" role="status"></div><div class="heading"><button id="matReset">恢复原设定</button><span class="space"></span><button id="matCancel">取消</button><button class="primary" id="matApply">应用</button></div></div>
+        </section>
         <section id="summary">
           <div class="eyebrow"><i data-i="cube"></i><span id="kind">装配体</span></div>
           <h1 id="title">CadMotion</h1>
           <div id="size"></div>
+          <button id="materialOpen" aria-label="材料与外观" title="编辑选中对象的材料、外观与图文"><i data-i="finish"></i><span id="matCaption">材料与外观</span><span class="space"></span><i data-i="right"></i></button>
+          <div id="massInfo" hidden></div>
           <div id="selTools" hidden>
             <button id="hide">隐藏</button>
             <button id="isolate" title="保留所有选中零件，隐藏其他零件">隐藏其他</button>

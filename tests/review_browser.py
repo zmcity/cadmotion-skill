@@ -53,6 +53,7 @@ def exercise(page, folder, model, url):
         loc("#reviewText").fill(text)
         loc("#noteColors button").nth(color).click()
         loc("#reviewForm [type=submit]").click()
+        expect(loc("#reviewDialog")).to_be_hidden()
         synced()
 
     def drag(points):

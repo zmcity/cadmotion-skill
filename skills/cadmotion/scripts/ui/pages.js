@@ -128,7 +128,9 @@ export function createPages({ api, icon, change, preview, pause, requestFrame })
           const buf = await api("mesh?page=" + page.id + "&v=" + page.rev);
           if (!pages.some((p) => p.id === page.id && p.rev === page.rev) || selected === page.id)
             continue;
-          cover(page, preview(buf));
+          const image = await preview(buf, page.id);
+          if (pages.some((p) => p.id === page.id && p.rev === page.rev) && selected !== page.id)
+            cover(page, image);
         } catch (error) {
           if (pages.some((p) => p.id === page.id && p.rev === page.rev)) {
             console.warn("缩略图生成失败", error);

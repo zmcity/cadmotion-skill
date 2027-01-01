@@ -17,12 +17,13 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from engine import worker
+import cm_materials
 from review_store import ReviewStore, validate_rulers, validate_tree
 
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"
 UI = HERE / "ui"
-DEMOS = {n: EXAMPLES / (n + ".py") for n in ("carriage", "crank", "start", "owl")}
+DEMOS = {n: EXAMPLES / (n + ".py") for n in ("carriage", "crank", "start", "owl", "finishes")}
 EXTS = {".py", ".step", ".stp", ".stl"}
 
 
@@ -103,6 +104,7 @@ class Studio:
         self.current = None
         self.serial = self.revision = 0
         self.discard = []
+        self.materials = cm_materials.store(DEMOS.values())
         self.reviews = ReviewStore(DEMOS.values())
         self.tree = ReviewStore(
             DEMOS.values(),
@@ -322,6 +324,19 @@ class AppHandler(BaseHTTPRequestHandler):
             )
         if url == "/api/state":
             return self.send_bytes(app.state())
+        if url == "/materials.json":
+            return self.send_bytes(cm_materials.LIBRARY)
+        if url == "/api/materials":
+            key = parse_qs(urlsplit(self.path).query).get("page", [None])[0]
+            with app.lock:
+                page = app.pages.get(key)
+                if not page:
+                    return self.send_bytes({"error": "页面已关闭"}, status=409)
+                try:
+                    saved = app.materials.exchange(page.path, {})
+                except (ValueError, OSError) as error:
+                    return self.send_bytes({"error": str(error)}, status=400)
+            return self.send_bytes(saved)
         if url == "/api/mesh":
             query = parse_qs(urlsplit(self.path).query)
             with app.lock:
@@ -341,6 +356,10 @@ class AppHandler(BaseHTTPRequestHandler):
             "/ruler_pick.js",
             "/ruler.css",
             "/main.js",
+            "/materials.js",
+            "/surface.js",
+            "/materials.css",
+            "/decals.js",
             "/pages.js",
             "/pages.css",
             "/orbit.js",
@@ -373,15 +392,19 @@ class AppHandler(BaseHTTPRequestHandler):
         cmd = self.path[5:]
         try:
             n = int(self.headers.get("Content-Length", "0"))
-            if not 0 <= n <= 4_000_000:
+            limit = cm_materials.LIMIT if cmd == "materials" else 4_000_000
+            if not 0 <= n <= limit:
                 raise ValueError("请求过大")
             data = json.loads(self.rfile.read(n) or b"{}")
-            if cmd in ("review", "rulers", "tree"):
+            if cmd in ("review", "rulers", "tree", "materials"):
                 with app.lock:
                     page = app.selected(data)
                     if data.get("path") != str(page.path) or not page.blob:
                         raise ValueError("设计文件已经切换，请在当前模型上重试")
+                    if cmd == "materials" and data.get("rev") != page.rev:
+                        raise ValueError("模型已变化，请重新选择零件")
                     store = {
+                        "materials": app.materials,
                         "review": app.reviews,
                         "rulers": app.rulers,
                         "tree": app.tree,
@@ -438,11 +461,13 @@ class AppHandler(BaseHTTPRequestHandler):
                         page.schedule(0.12)
                     else:
                         page.schedule()
-            elif cmd in ("check", "distance", "export", "features", "measure"):
+            elif cmd in ("check", "distance", "export", "features", "measure", "material_report"):
                 with app.lock:
                     page = app.selected(data)
                     if page.busy or page.error or data.get("rev") != page.rev:
                         raise ValueError("请等构建完成后再试")
+                    if cmd == "material_report":
+                        data["items"] = app.materials.exchange(page.path, {})["items"]
                 result = app.call(dict(data, action=cmd, page=page.key))
                 if "file" in result:
                     return self.send_bytes(result["file"], "application/octet-stream")

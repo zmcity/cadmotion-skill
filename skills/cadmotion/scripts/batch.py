@@ -191,6 +191,18 @@ def export(args, objs, info, params, t):
 
 def main():
     args = cm.parser().parse_args()
+    if args.command == "materials":
+        from cm_materials import report, store
+
+        _, info, _, _ = load(args)
+        data = report(info["parts"], store().exchange(args.model, {})["items"])
+        text = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False)
+        if args.report:
+            if args.report.suffix.lower() != ".json":
+                raise ValueError("Use a new .json file for --report")
+            save(args.report, (text + "\n").encode("utf-8"))
+        print(text)
+        return 0
     if args.command == "white":
         from white_model import write_white
 

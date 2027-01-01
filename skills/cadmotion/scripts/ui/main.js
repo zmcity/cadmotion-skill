@@ -1,5 +1,7 @@
 import * as T from "./three.js";
 import { createPages } from "./pages.js";
+import { createMaterials, readMaterials } from "./materials.js";
+import { applyStyle } from "./surface.js";
 import { createOrbit } from "./orbit.js";
 import { createReview } from "./review.js";
 import { createRuler } from "./ruler.js";
@@ -7,6 +9,7 @@ import { createAssemblyTree } from "./assembly_tree.js";
 const $ = (id) => document.getElementById(id),
   all = (sel) => [...document.querySelectorAll(sel)];
 const paths = {
+  finish: "M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
   plus: "M5 12h14M12 5v14",
   sidebar: "M3 4h18v16H3zM10 4v16M6 8h1M6 12h1M6 16h1",
   pages: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
@@ -223,6 +226,19 @@ const view = {
 const ruler = createRuler(view);
 view.ruler = ruler;
 const review = createReview(view);
+const materials = createMaterials(view, {
+  selection: () => [...selection].map((i) => parts[i]),
+  refresh: () => {
+    highlight();
+    dimensions();
+    invalidate();
+  },
+  reread: () => {
+    renderTree();
+    selectInfo();
+    invalidate();
+  },
+});
 const assembly = createAssemblyTree({
   api,
   note,
@@ -270,6 +286,7 @@ function frame(now) {
   updateAxes();
   ruler.update();
   review.update();
+  materials.update();
   renderer.render(scene, camera);
   ruler.draw();
   review.draw();
@@ -467,6 +484,7 @@ function makePart(p, i, buf, start, root = scene, bounds = worldBox) {
   node.add(mesh);
   return {
     ...p,
+    rawColor: p.color,
     mesh,
     geo,
     node,
@@ -530,7 +548,7 @@ function section() {
   plane.constant = -sign * x + unit * 0.000002;
   const cp = plane.projectPoint(center, new Vec());
   for (const p of parts) {
-    for (const obj of [p.edge, p.mesh])
+    for (const obj of [p.edge, p.mesh, ...(p.graphics || [])])
       if (obj) {
         const m = obj.material;
         if (!!m.clippingPlanes !== clip) {
@@ -789,7 +807,8 @@ function decode(buf) {
 
 // Render inactive files on one reusable, small canvas. No model scripts run here.
 let thumbRenderer;
-function preview(buf) {
+async function preview(buf, page) {
+  const saved = await readMaterials(api, page);
   if (!thumbRenderer) {
     thumbRenderer = new T.WebGLRenderer({ alpha: true, antialias: true });
     thumbRenderer.setSize(474, 300, false);
@@ -801,6 +820,13 @@ function preview(buf) {
   for (const light of scene.children) if (light.isLight) root.add(light.clone());
   try {
     const items = info.parts.map((p, i) => makePart(p, i, buf, offset, root, box));
+    const overrides = new Map(saved.items.map((row) => [row.name, row.style]));
+    await Promise.all(
+      items.map((p) => {
+        const style = overrides.get(p.name) || p.style;
+        if (style) return applyStyle(p, style).catch(() => {});
+      }),
+    );
     const [a, b, t] = bracket(info.start, info);
     box.makeEmpty();
     for (const p of items) {
@@ -888,7 +914,8 @@ function restorePage(saved) {
   review.show(saved.notes === "true");
   ruler.show(saved.rulers === "true");
 }
-function newScene(buf, s) {
+function newScene(buf, s, savedMaterials) {
+  materials.unbind();
   if (plan) exitSteps();
   const wasPlaying = playing;
   play(false);
@@ -914,6 +941,7 @@ function newScene(buf, s) {
   review.bind(activePath, pageChanged);
   rev = s.rev;
   ruler.bind(activePath, pageChanged);
+  materials.bind(s, savedMaterials);
   center = worldBox.getCenter(new Vec());
   unit = Math.max(worldBox.getSize(new Vec()).length(), 0.001);
   ray.params.Line.threshold = unit * 0.006;
@@ -1145,7 +1173,7 @@ function highlight() {
     [...selection].every((i) => !hidden.has(i));
   for (const p of parts) {
     let sel = selection.has(p.i),
-      tintSelected = sel && !isolated,
+      tintSelected = sel && !isolated && !materials.editing && !p.displayStyle,
       hit = hits.has(p.i),
       tint = hit
         ? "#ec4c31"
@@ -1157,7 +1185,10 @@ function highlight() {
     if (plan && p.running && !hit && !sel) tint = "#f4a734";
     p.mesh.material.color.set(tint);
     if (p.mesh.material.emissive) p.mesh.material.emissive.set(tintSelected ? "#06443e" : "#000000");
-    if (p.edge) p.edge.material.color.set(hit ? "#a72a1c" : tintSelected ? "#00786b" : "#253a4a");
+    if (p.edge)
+      p.edge.material.color.set(
+        hit ? "#a72a1c" : sel && !isolated && !materials.editing ? "#00786b" : "#253a4a",
+      );
     p.cap?.material.color.set(tint);
     if (p.row) {
       p.row.classList.toggle("sel", sel);
@@ -1258,6 +1289,13 @@ function dimensions() {
   for (const p of selected) {
     let m = p.node.matrix,
       e = m.elements;
+    for (const g of p.graphics || []) {
+      if (g.userData.thickness_mm > 0) {
+        const coords = g.geometry.attributes.position;
+        for (let k = 0; k < coords.count; k++)
+          box.expandByPoint(v.fromBufferAttribute(coords, k).applyMatrix4(m));
+      }
+    }
     if ([1, 2, 4, 6, 8, 9].every((i) => Math.abs(e[i]) < 1e-9)) {
       box.union(p.geo.boundingBox.clone().applyMatrix4(m));
       continue;
@@ -1296,6 +1334,7 @@ function selectInfo() {
   $("advice").textContent =
     selection.size === 2 ? "测量包含完整几何，不受剖切影响" : "选中两个零件可测量间距";
   if (p) manualInfo();
+  materials.summary();
   dimensions();
 }
 function isolate() {
@@ -1450,7 +1489,7 @@ on("file", () => send("edit"));
 let changing = false,
   sequence = 0;
 async function changePage(cmd, data = {}) {
-  if (stopped || changing || !review.canLeave()) return;
+  if (stopped || changing || !materials.canLeave() || !review.canLeave()) return;
   changing = true;
   const ticket = ++sequence;
   $("open").disabled = $("addPage").disabled = true;
@@ -1473,7 +1512,7 @@ all("[data-example]").forEach(
   (e) => (e.onclick = () => changePage("example", { key: e.dataset.example })),
 );
 on("stop", async () => {
-  if (!review.canLeave()) return;
+  if (!materials.canLeave() || !review.canLeave()) return;
   if (!confirm("停止本地预览服务？建模文件会保留。")) return;
   play(false);
   stopped = true;
@@ -1496,7 +1535,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "左侧页面栏可多选添加模型。拖动缩略图排序，Page Up / Page Down 翻页。点页面栏右上角的方格查看总览。关闭页会保留源文件。\n\n点击量尺或批注右侧的眼睛，可分别显示或隐藏标注。按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可复制当前视角和批注，单独隐藏或按平面隐藏的内容不计入截图，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n按住左键拖动可连续翻过顶部和底部。右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 保持方向并适配窗口    H 恢复等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "左侧页面栏可多选添加模型。拖动缩略图排序，Page Up / Page Down 翻页。点页面栏右上角的方格查看总览。关闭页会保留源文件。\n\n选中零件后点右侧「材料与外观」，可查物性、编辑表面或在平面上添加图文。正厚度图文会形成凸起网格。使用右上角菜单导出 GLB 或材料 JSON。\n\n点击量尺或批注右侧的眼睛，可分别显示或隐藏标注。按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可复制当前视角和批注，单独隐藏或按平面隐藏的内容不计入截图，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n按住左键拖动可连续翻过顶部和底部。右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 保持方向并适配窗口    H 恢复等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1712,6 +1751,7 @@ function hitAt(clientX, clientY) {
 }
 function pickAt(e) {
   if (!meta) return;
+  if (materials.pick(e)) return;
   if (ruler.active) return ruler.pick(e);
   if (review.readAt(e)) return;
   const i = pick(e);
@@ -1719,7 +1759,7 @@ function pickAt(e) {
   if (i != null) parts[i].row?.scrollIntoView({ block: "nearest" });
 }
 viewport.ondblclick = (e) => {
-  if ($("dialog").open || ruler.active || ctl.dragged) return;
+  if ($("dialog").open || materials.editing || ruler.active || ctl.dragged) return;
   const i = pick(e);
   if (i != null) {
     select(i);
@@ -1731,6 +1771,7 @@ viewport.ondblclick = (e) => {
 window.addEventListener("keydown", (e) => {
   if ((e.key === " " || e.key === "Enter") && e.target.matches(".layerEye")) return;
   if ($("reviewDialog").open || $("copyDialog").open || $("classDialog").open || $("dialog").open) return;
+  if (materials.editing && materials.key(e)) return;
   if (changing || pages.key(e) || !status.page || displayedPage !== status.page || review.key(e)) return;
   if (e.key === " " && e.target.closest("#pageBar,#togglePages")) return;
   if (
@@ -1784,6 +1825,7 @@ const pages = createPages({
   },
 });
 function releaseScene() {
+  materials.unbind();
   if (plan) exitSteps();
   play(false);
   if (review.active) $("reviewDone").click();
@@ -1864,10 +1906,14 @@ async function present(s, ticket) {
   $("export").disabled = !s.rev || !!s.error || s.busy;
   if (!s.rev) return;
   if (switching || s.rev !== rev) {
-    const buf = await api("mesh?page=" + s.page + "&v=" + s.rev);
+    if (materials.editing && !switching && !materials.allowReload()) return;
+    const [buf, savedMaterials] = await Promise.all([
+      api("mesh?page=" + s.page + "&v=" + s.rev),
+      readMaterials(api, s.page),
+    ]);
     if (ticket !== sequence || stopped) return;
     waitForPage(s, false);
-    newScene(buf, s);
+    newScene(buf, s, savedMaterials);
   }
 }
 let fails = 0;

@@ -1,0 +1,418 @@
+#materialOpen {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 8px 9px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #d3e3e3;
+  color: #205965;
+  background: #f5fafa;
+  font-weight: 600;
+  font-size: 12px;
+}
+#materialOpen i:first-child {
+  color: var(--chip);
+  filter: drop-shadow(0 0 0.45px #616972);
+}
+#materialOpen:hover {
+  background: var(--tone);
+  border-color: #a3d3cb;
+}
+#matCaption {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#massInfo {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--sub);
+}
+body.matEditing #desk #modelPanel {
+  grid-template-columns: clamp(178px, 15vw, 228px) minmax(0, 1fr) clamp(326px, 25vw, 370px);
+}
+body.matEditing #right {
+  overflow: hidden;
+  background: #fff;
+}
+body.matEditing #right > section:not(#materialPanel) {
+  display: none;
+}
+#right #materialPanel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+.matHead,
+.matFoot {
+  padding: 12px 15px;
+  background: white;
+  flex: none;
+}
+.matHead {
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 10px;
+}
+.matHead .heading {
+  margin: 0 0 7px;
+}
+.matHead h2 {
+  font-size: 16px;
+}
+#materialPanel input:not([type="checkbox"], [type="range"]),
+#materialPanel select,
+#materialPanel textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  height: 32px;
+  border: 1px solid #d6e1e8;
+  border-radius: 6px;
+  background: white;
+  padding: 4px 8px;
+}
+#materialPanel textarea {
+  resize: vertical;
+  height: auto;
+  min-height: 50px;
+}
+#materialPanel input:invalid {
+  border-color: #c75235 !important;
+}
+#materialPanel input[type="number"] {
+  text-align: right;
+  padding: 4px 5px;
+}
+#materialPanel input[type="number"]::placeholder {
+  color: #637789;
+  opacity: 1;
+}
+#materialPanel input[type="number"]:not(:placeholder-shown) {
+  color: #007469;
+  background: #f3faf7;
+}
+#materialPanel input[type="color"] {
+  padding: 2px;
+  cursor: pointer;
+  height: 36px;
+}
+#materialPanel input[type="range"] {
+  width: 100%;
+  min-width: 0;
+}
+#materialPanel select {
+  cursor: pointer;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+#matPart {
+  font-weight: 600 !important;
+  background: #f6f8fa !important;
+}
+.matTabs {
+  display: flex;
+  margin-top: 10px;
+  padding: 3px;
+  background: #eef3f6;
+  border-radius: 8px;
+  gap: 3px;
+}
+.matTabs button {
+  flex: 1;
+  padding: 6px;
+  color: #566a7b;
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.matTabs button[aria-pressed="true"] {
+  color: #007568;
+  background: white;
+  box-shadow: 0 1px 4px #26485e1a;
+}
+#matScroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  min-height: 0;
+  flex: 1;
+  padding: 12px 14px 24px;
+  overscroll-behavior: contain;
+}
+.matStack {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--sub);
+  margin-bottom: 9px;
+}
+.matHint,
+.matRecord,
+.matStats,
+#matMessage {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #556a7e;
+  overflow-wrap: anywhere;
+}
+.matRecord {
+  border-radius: 8px;
+  padding: 10px 11px;
+  background: #f2f6f8;
+}
+.matRecord b {
+  color: #223e55;
+}
+.matRecord p {
+  margin: 4px 0;
+}
+.matRecord a,
+.matHint a {
+  color: var(--green);
+}
+.matStats {
+  padding: 8px 10px;
+  margin: 9px 0;
+  background: #e7f6f1;
+  color: #116d62;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.matRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(74px, 32%) minmax(42px, auto);
+  gap: 6px;
+  align-items: center;
+  min-height: 37px;
+  font-size: 12px;
+}
+.matRow select {
+  grid-column: 2/-1;
+}
+.matRow small {
+  max-width: 72px;
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.matGroup {
+  border-top: 1px solid var(--edge);
+  margin-top: 8px;
+  padding: 2px 0 5px;
+}
+.matGroup summary {
+  font-weight: 650;
+  color: #284159;
+  cursor: pointer;
+  padding: 9px 0;
+  user-select: none;
+}
+.matGroup[open] summary {
+  color: var(--green);
+}
+.matHint {
+  margin: 10px 0;
+}
+.matFoot {
+  border-top: 1px solid var(--edge);
+  padding-top: 8px;
+  box-shadow: 0 -4px 12px #243f5506;
+}
+.matFoot .heading {
+  margin: 5px 0 0;
+  gap: 3px;
+}
+#matMessage {
+  color: var(--green);
+  max-height: 70px;
+  overflow: auto;
+}
+#matMessage.matError {
+  color: #b63e24;
+}
+#matReset,
+#matCancel {
+  font-size: 12px;
+  color: #52687c;
+}
+.matBtn,
+.matAdd label {
+  background: #f0f6f7;
+  color: #216376;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 9px;
+  border-radius: 6px;
+}
+.matBtn:hover,
+.matAdd label:hover {
+  background: var(--tone);
+  color: var(--green);
+}
+.matFinish,
+.matInks,
+.matAdd,
+.matFlags {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0 12px;
+}
+.matFlags {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 15px;
+}
+#materialPanel .matFinish input[type="color"],
+#materialPanel .matInks input[type="color"] {
+  width: 55px;
+  flex: none;
+}
+.matCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+  cursor: pointer;
+}
+.matCheck input {
+  margin: 0;
+  accent-color: var(--green);
+}
+.matSwatches {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+  margin: 6px 0 12px;
+}
+.matSwatches button {
+  border-radius: 5px;
+  padding: 0;
+  aspect-ratio: 1;
+  border: 1px solid #233b511a;
+}
+#lookTab .matRow {
+  grid-template-columns: 80px minmax(0, 1fr) 39px;
+  min-height: 42px;
+}
+.matAdd > * {
+  flex: 1;
+  border: 1px dashed #aacdc9;
+}
+.matAdd label {
+  position: relative;
+  overflow: hidden;
+}
+#addImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.matLayer {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  margin-bottom: 5px;
+}
+.matLayer button {
+  background: transparent;
+  padding: 4px 7px;
+}
+.matLayer.current {
+  background: var(--tone);
+  border-color: #83c9be;
+}
+.matLayer button:first-child {
+  flex: 1;
+  display: block;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.matArt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  height: 86px;
+  background: repeating-conic-gradient(#d1dbe1 0% 25%, #e4ebee 25% 50%) center/16px 16px;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.matArt canvas {
+  max-height: 95%;
+  max-width: 95%;
+  object-fit: contain;
+}
+.matDims {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  font-size: 12px;
+  color: #536978;
+}
+.matDims input {
+  margin-top: 3px;
+}
+.pickPrint #view canvas {
+  cursor: crosshair !important;
+}
+body.matEditing #toolbar {
+  max-width: 96%;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+}
+@media (max-width: 1150px) {
+  body.matEditing #desk #modelPanel {
+    grid-template-columns: 165px minmax(0, 1fr) 319px;
+  }
+  body.matEditing #toolbar button:not(.icon) {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 855px) {
+  body.matEditing #desk #modelPanel {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  body.matEditing #right {
+    max-height: calc(100dvh - 107px);
+    height: 650px;
+    width: 330px;
+  }
+  body.matEditing #right.extended {
+    display: block;
+  }
+}
+@media (max-width: 625px) {
+  body.matEditing #desk #modelPanel {
+    grid-template-columns: 1fr;
+  }
+  body.matEditing #right {
+    bottom: 30px;
+    max-height: 55vh;
+  }
+  body.matEditing #matScroll {
+    min-height: 65px;
+  }
+}

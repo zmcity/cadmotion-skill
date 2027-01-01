@@ -249,6 +249,9 @@ def build_scene(path, params):
                     body_tags=item["body_tags"],
                     tags=item["tags"],
                     color=color(item["color"], i),
+                    explicit_color=item["color"] is not None,
+                    style=item.get("style"),
+                    volume_mm3=float(s.volume) if is_solid else None,
                     kind=kind,
                     offset=len(body),
                     nv=v.size,
@@ -381,6 +384,10 @@ def worker_request(pages, msg):
     page = pages.get(key)
     if not page or page["rev"] != msg["rev"]:
         raise RuntimeError("模型已变化，请重新生成后再试。")
+    if msg["action"] == "material_report":
+        from cm_materials import report
+
+        return report(page["meta"], msg["items"])
     if msg["action"] in ("features", "measure"):
         if "ruler" not in page:
             from ruler import Ruler
