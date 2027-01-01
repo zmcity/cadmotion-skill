@@ -22,6 +22,8 @@ def check(p, folder, model, url):
     p.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value: {async write(items) {
       window.png = await createImageBitmap(await items[0].getType('image/png'));
     }}})""")
+    # The pointer fixtures below use the full-width viewport.
+    p.add_init_script("sessionStorage.setItem('cadmotion.pages','closed')")
     p.goto(url)
     loc = p.locator
     expect(loc("#capture")).to_be_enabled(timeout=50000)

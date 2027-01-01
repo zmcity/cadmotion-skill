@@ -60,6 +60,8 @@ def check(page, url, model):
         assert data.startswith(b"\x89PNG") and len(data) > 40000
         (folder / (name + ".png")).write_bytes(data)
 
+    # The pointer fixtures below use the full-width viewport.
+    page.add_init_script("sessionStorage.setItem('cadmotion.pages','closed')")
     page.goto(url)
     expect(loc("#rulerToggle")).to_be_enabled(timeout=50000)
     ruler_eye, review_eye = loc("#rulerEye"), loc("#reviewVisible")

@@ -79,6 +79,8 @@ def exercise(page, folder, model, url):
         assert data.startswith(b"\x89PNG") and len(data) > 40000
         return struct.unpack(">II", data[16:24])
 
+    # The pointer fixtures below use the full-width viewport.
+    page.add_init_script("sessionStorage.setItem('cadmotion.pages','closed')")
     page.goto(url)
     expect(loc("#capture")).to_be_enabled(timeout=45000)
     dimensions = capture("clean")
@@ -191,7 +193,7 @@ def exercise(page, folder, model, url):
     expect(loc("#count")).to_have_text("1")
     expect(loc("#reviewCount")).to_be_hidden()
     page.reload()
-    expect(loc("#capture")).to_be_enabled()
+    expect(loc("#capture")).to_be_enabled(timeout=30000)
     expect(loc("#reviewCount")).to_be_hidden()
     loc("#reviewToggle").click()
     page.mouse.click(450, 510)
@@ -199,14 +201,14 @@ def exercise(page, folder, model, url):
     loc("#reviewForm [type=submit]").click()
     expect(loc("#reviewStatus")).to_contain_text("示例批注仅保留")
     page.reload()
-    expect(loc("#reviewCount")).to_have_text("1")
+    expect(loc("#reviewCount")).to_have_text("1", timeout=30000)
     assert not (ROOT / "examples/start.py.cadmotion.json").exists()
     assert not downloads and not errors, (downloads, errors)
     assert model.read_bytes() == (ROOT / "examples/carriage.py").read_bytes()
     print("Review, history, reload, image copy, blocked permission and retry checks passed.")
 
 
-def run(folder, check=exercise, model=None):
+def run(folder, check=exercise, model=None, more=()):
     if model is None:
         model = folder / "直线滑台.py"
         shutil.copyfile(ROOT / "examples/carriage.py", model)
@@ -217,6 +219,7 @@ def run(folder, check=exercise, model=None):
             str(ROOT / "run.py"),
             "--no-open",
             str(model),
+            *map(str, more),
         ],
         stdout=subprocess.PIPE,
         encoding="utf8",

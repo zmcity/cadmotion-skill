@@ -76,8 +76,8 @@ export function createAssemblyTree({
       }
     }
   }
-  async function bind(path) {
-    if (file?.path === path) {
+  async function bind(path, saved, fresh) {
+    if (!fresh && file?.path === path) {
       if (dialog.open) dialog.close();
       index();
       return;
@@ -86,11 +86,11 @@ export function createAssemblyTree({
     const f = { path };
     file = f;
     entries.clear();
-    collapsed.clear();
-    filteredCollapsed.clear();
-    filter = "";
-    $("tagList").hidden = true;
-    $("tagToggle").setAttribute("aria-expanded", "false");
+    collapsed = new Set(saved?.collapsed);
+    filteredCollapsed = new Set(saved?.filteredCollapsed);
+    filter = saved?.filter ?? "";
+    $("tagList").hidden = !saved?.tags;
+    $("tagToggle").setAttribute("aria-expanded", !!saved?.tags);
     index();
     try {
       const result = await api("tree", { path });
@@ -348,5 +348,13 @@ export function createAssemblyTree({
       $("classApply").disabled = false;
     }
   };
-  return { bind, render, refresh, toggle, pathOf };
+  function snapshot() {
+    return {
+      collapsed: [...collapsed],
+      filteredCollapsed: [...filteredCollapsed],
+      filter,
+      tags: !$("tagList").hidden,
+    };
+  }
+  return { bind, render, refresh, toggle, pathOf, snapshot };
 }

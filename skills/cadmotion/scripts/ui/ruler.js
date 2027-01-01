@@ -192,7 +192,7 @@ export function createRuler(view) {
     const face = faceRange(features.get(part.name), hit.faceIndex);
     hoverFace.set({ part, face });
   }
-  function bind(path) {
+  function bind(path, fresh) {
     ticket++;
     fetching = solving = false;
     features = null;
@@ -201,7 +201,7 @@ export function createRuler(view) {
     drop();
     hot = drag = null;
     boxes = [];
-    if (file?.path !== path) {
+    if (fresh || file?.path !== path) {
       close();
       if (file && !file.dirty) sources.delete(file.path);
       shown = true;
@@ -726,6 +726,11 @@ export function createRuler(view) {
       return enabled;
     },
     bind,
+    show(value) {
+      shown = value;
+      syncVisibility();
+      invalidate();
+    },
     prepareFaces: () => loadFeatures(true),
     previewFace,
     update,

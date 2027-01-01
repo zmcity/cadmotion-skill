@@ -14,7 +14,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from engine import worker
 from review_store import ReviewStore, validate_rulers, validate_tree
@@ -42,9 +42,9 @@ def pick(initial):
     window = tk.Tk()
     window.withdraw()
     window.attributes("-topmost", True)
-    f = filedialog.askopenfilename(
+    files = filedialog.askopenfilenames(
         parent=window,
-        title="CadMotion · 打开受信任的建模脚本或模型",
+        title="CadMotion · 添加模型页（可多选）",
         initialdir=initial,
         filetypes=[
             ("CAD / Python", "*.py *.step *.stp *.stl"),
@@ -52,37 +52,57 @@ def pick(initial):
             ("模型", "*.step *.stp *.stl"),
         ],
     )
-    if (
-        f
-        and f.lower().endswith(".py")
-        and not messagebox.askokcancel(
-            "运行 Python 脚本",
-            f + "\n\n打开后会在当前用户权限下执行脚本，保存时自动重新运行。只打开可信文件。",
-            parent=window,
-        )
+    scripts = [f for f in files if f.lower().endswith(".py")]
+    if scripts and not messagebox.askokcancel(
+        "运行 Python 脚本",
+        "只打开可信脚本。以下文件会以当前用户权限执行，保存时会重新运行。\n\n" + "\n".join(scripts),
+        parent=window,
     ):
-        f = ""
+        files = []
     window.destroy()
-    return f
+    return list(files)
+
+
+class ModelPage:
+    def __init__(self, key, path):
+        self.key = key
+        self.path = path
+        self.params = {}
+        self.detected = {str(path): fingerprint(path)}
+        self.watch = True
+        self.blob = None
+        self.rev = self.ms = self.generation = 0
+        self.log = ""
+        self.schedule()
+
+    def schedule(self, delay=0.0):
+        self.generation += 1
+        self.pending = time.monotonic() + delay
+        self.busy = True
+        self.error = ""
+
+    def summary(self):
+        return {
+            "id": self.key,
+            "filename": self.path.name,
+            "path": str(self.path),
+            "rev": self.rev,
+            "busy": self.busy,
+            "failed": bool(self.error),
+            "watch": self.watch,
+        }
 
 
 class Studio:
-    def __init__(self, path):
+    def __init__(self, paths):
         self.lock = threading.RLock()
         self.bus = threading.Lock()
         self.quit = threading.Event()
         self.proc = None
-        self.blob = None
-        self.rev = 0
-        self.pending = 0
-        self.detected = {}
-        self.generation = 0
-        self.log = ""
-        self.error = ""
-        self.busy = False
-        self.ms = 0
-        self.active = ""
-        self.watch = True
+        self.pages = {}
+        self.current = None
+        self.serial = self.revision = 0
+        self.discard = []
         self.reviews = ReviewStore(DEMOS.values())
         self.tree = ReviewStore(
             DEMOS.values(),
@@ -96,24 +116,52 @@ class Studio:
             version="cadmotion-rulers-v1",
             validator=validate_rulers,
         )
-        self.open(path)
+        self.add(paths)
 
-    def open(self, path):
-        path = path.resolve()
-        if not path.is_file() or path.suffix.lower() not in EXTS:
-            raise ValueError("无法打开文件 " + str(path))
+    def add(self, paths):
+        # Only the process arguments, built-in examples and the native picker supply paths.
+        paths = [p.resolve() for p in paths]
+        for path in paths:
+            if not path.is_file() or path.suffix.lower() not in EXTS:
+                raise ValueError("无法打开文件 " + str(path))
         with self.lock:
-            self.path = path
-            self.params = {}
-            self.detected = {str(path): fingerprint(path)}
-            self.schedule()
+            existing = {p.path: p for p in self.pages.values()}
+            for path in paths:
+                if path not in existing:
+                    self.serial += 1
+                    key = str(self.serial)
+                    existing[path] = self.pages[key] = ModelPage(key, path)
+            if paths:
+                self.current = existing[paths[0]]
 
-    def schedule(self, delay=0.0):
+    def change(self, action, key, target=None):
         with self.lock:
-            self.generation += 1
-            self.pending = time.monotonic() + delay
-            self.error = ""
-            self.busy = True
+            page = self.pages.get(key)
+            if page is None:
+                raise ValueError("页面已关闭")
+            if action == "select":
+                self.current = page
+            elif action == "close":
+                index = list(self.pages).index(key)
+                del self.pages[key]
+                self.discard.append(key)
+                if self.current is page:
+                    pages = list(self.pages.values())
+                    self.current = pages[min(index, len(pages) - 1)] if pages else None
+            elif action == "move" and target in self.pages:
+                order = list(self.pages)
+                index = order.index(target)
+                order.remove(key)
+                order.insert(index, key)
+                self.pages = {k: self.pages[k] for k in order}
+            else:
+                raise ValueError("无效的页面操作")
+
+    def selected(self, data):
+        page = self.current
+        if page is None or data.get("page", page.key) != page.key:
+            raise ValueError("页面已经切换，请在当前页重试")
+        return page
 
     def stop_worker(self):
         if self.proc is not None:
@@ -146,56 +194,84 @@ class Studio:
                 raise RuntimeError(str(err) or "CAD 进程意外结束，点击重新生成重试。") from err
 
     def build_loop(self):
+        # Keep a single CAD process, prioritising the visible page over queued thumbnails.
         while not self.quit.wait(0.04):
             with self.lock:
-                if not self.pending or time.monotonic() < self.pending:
-                    continue
-                self.pending = 0
-                gen = self.generation
-                path = self.path
-                params = self.params.copy()
-                rev = self.rev + 1
+                discard, self.discard = self.discard, []
+                now = time.monotonic()
+                page = next(
+                    (
+                        p
+                        for p in [self.current, *self.pages.values()]
+                        if p and p.pending and p.pending <= now
+                    ),
+                    None,
+                )
+                if page:
+                    page.pending = 0
+                    gen = page.generation
+                    msg = {
+                        "action": "build",
+                        "page": page.key,
+                        "path": str(page.path),
+                        "params": page.params.copy(),
+                        "rev": self.revision + 1,
+                    }
+            if discard and self.proc:
+                try:
+                    self.call({"action": "discard", "keys": discard})
+                except RuntimeError:
+                    pass  # A stopped worker has already released these pages.
+            if not page:
+                continue
             try:
-                result = self.call(dict(action="build", path=str(path), params=params, rev=rev))
+                result = self.call(msg)
             except Exception as e:
                 result = {"error": str(e)}
             with self.lock:
-                if gen != self.generation:
+                if gen != page.generation or page.key not in self.pages:
                     continue
-                self.busy = False
-                self.error = result.get("error", "")
-                self.log = result.get("log", "")
-                self.ms = result.get("ms", 0)
-                if self.error:
+                page.busy = False
+                page.error = result.get("error", "")
+                page.log = result.get("log", "")
+                page.ms = result.get("ms", 0)
+                if page.error:
                     continue
-                self.blob = result["data"]
-                self.rev = rev
-                self.active = str(path)
-                self.detected = {p: self.detected.get(p, fingerprint(p)) for p in result["deps"]}
+                page.blob = result["data"]
+                self.revision = page.rev = msg["rev"]
+                page.detected = {p: page.detected.get(p, fingerprint(p)) for p in result["deps"]}
 
     def watch_loop(self):
         while not self.quit.wait(0.25):
             with self.lock:
-                if not self.watch:
+                pages = list(self.pages.values())
+            for page in pages:
+                if not page.watch:
                     continue
-                changes = {p: fingerprint(p) for p in self.detected}
-                if changes != self.detected:
-                    self.detected = changes
-                    self.schedule(0.24)
+                previous = page.detected
+                changes = {p: fingerprint(p) for p in previous}
+                if changes != previous:
+                    with self.lock:
+                        if page.watch and page.detected is previous and page.key in self.pages:
+                            page.detected = changes
+                            page.schedule(0.24)
 
     def state(self):
         with self.lock:
-            return dict(
-                rev=self.rev,
-                busy=self.busy,
-                ms=self.ms,
-                error=self.error,
-                log=self.log,
-                watch=self.watch,
-                path=str(self.path),
-                active=self.active,
-                filename=self.path.name,
-            )
+            page = self.current
+            return {
+                "pages": [p.summary() for p in self.pages.values()],
+                "page": page.key if page else None,
+                "rev": page.rev if page else 0,
+                "busy": page.busy if page else False,
+                "ms": page.ms if page else 0,
+                "error": page.error if page else "",
+                "log": page.log if page else "",
+                "watch": page.watch if page else False,
+                "path": str(page.path) if page else "",
+                "active": str(page.path) if page and page.blob else "",
+                "filename": page.path.name if page else "未打开模型",
+            }
 
 
 class AppHandler(BaseHTTPRequestHandler):
@@ -246,8 +322,14 @@ class AppHandler(BaseHTTPRequestHandler):
             )
         if url == "/api/state":
             return self.send_bytes(app.state())
-        if url == "/api/mesh" and app.blob:
-            return self.send_bytes(app.blob, "application/octet-stream", compressed=True)
+        if url == "/api/mesh":
+            query = parse_qs(urlsplit(self.path).query)
+            with app.lock:
+                page = app.pages.get(query["page"][0]) if "page" in query else app.current
+                if not page or not page.blob or ("v" in query and query["v"][0] != str(page.rev)):
+                    return self.send_bytes({"error": "模型已变化"}, status=409)
+                blob = page.blob
+            return self.send_bytes(blob, "application/octet-stream", compressed=True)
         if url in [
             "/sketch.html",
             "/sketch.css",
@@ -259,6 +341,8 @@ class AppHandler(BaseHTTPRequestHandler):
             "/ruler_pick.js",
             "/ruler.css",
             "/main.js",
+            "/pages.js",
+            "/pages.css",
             "/orbit.js",
             "/assembly_tree.js",
             "/assembly_tree.css",
@@ -294,55 +378,72 @@ class AppHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n) or b"{}")
             if cmd in ("review", "rulers", "tree"):
                 with app.lock:
-                    if data.get("path") != app.active or str(app.path) != app.active:
+                    page = app.selected(data)
+                    if data.get("path") != str(page.path) or not page.blob:
                         raise ValueError("设计文件已经切换，请在当前模型上重试")
-                    store = {"review": app.reviews, "rulers": app.rulers, "tree": app.tree}[cmd]
-                    result = store.exchange(app.path, data)
+                    store = {
+                        "review": app.reviews,
+                        "rulers": app.rulers,
+                        "tree": app.tree,
+                    }[cmd]
+                    result = store.exchange(page.path, data)
                 return self.send_bytes(result)
             if cmd == "example":
-                app.open(DEMOS[data["key"]])
+                app.add([DEMOS[data["key"]]])
+            elif cmd == "page":
+                app.change(data["action"], data["id"], data.get("target"))
             elif cmd == "open":
                 if not importlib.util.find_spec("tkinter"):
                     raise RuntimeError(
                         "该解释器缺少 Tk。请用 cm.py preview 加上文件路径来打开模型。"
                     )
+                initial = app.current.path.parent if app.current else Path.home()
                 p = subprocess.run(
-                    [sys.executable, "-B", str(HERE / "run.py"), "--pick", str(app.path.parent)],
+                    [
+                        sys.executable,
+                        "-B",
+                        str(HERE / "run.py"),
+                        "--pick",
+                        str(initial),
+                    ],
                     stdout=subprocess.PIPE,
                     check=True,
                 )
-                choice = p.stdout.decode("utf-8").strip()
-                if choice:
-                    app.open(Path(choice))
+                app.add([Path(f) for f in json.loads(p.stdout)])
             elif cmd == "edit":
-                if app.path in DEMOS.values():
+                path = app.selected(data).path
+                if path in DEMOS.values():
                     raise ValueError("内置示例供预览。请先用 cm.py new 在项目中创建副本。")
-                if app.path.suffix.lower() != ".py":
+                if path.suffix.lower() != ".py":
                     raise ValueError("仅 Python 脚本可编辑")
                 code = shutil.which("code")
                 exe = Path(code).parents[1] / "Code.exe" if code else None
                 if exe and exe.exists():
-                    subprocess.Popen([str(exe), "-r", str(app.path)])
+                    subprocess.Popen([str(exe), "-r", str(path)])
                 elif code and os.name != "nt":
-                    subprocess.Popen([code, "-r", str(app.path)])
+                    subprocess.Popen([code, "-r", str(path)])
                 elif os.name == "nt":
-                    subprocess.Popen(["notepad.exe", str(app.path)])
+                    subprocess.Popen(["notepad.exe", str(path)])
                 else:
                     raise RuntimeError("未找到 VS Code，请在编辑器中打开文件。")
-            elif cmd == "reload":
-                app.schedule()
-            elif cmd == "watch":
-                app.watch = bool(data["watch"])
-            elif cmd == "params":
+            elif cmd in ("reload", "watch", "params"):
                 with app.lock:
-                    if data.get("rev") != app.rev or str(app.path) != app.active:
-                        raise ValueError("模型已换，请重试")
-                    app.params = {str(k): float(v) for k, v in data["values"].items()}
-                    app.schedule(0.12)
+                    page = app.selected(data)
+                    if cmd == "watch":
+                        page.watch = bool(data["watch"])
+                    elif cmd == "params":
+                        if data.get("rev") != page.rev or not page.blob:
+                            raise ValueError("模型已换，请重试")
+                        page.params = {str(k): float(v) for k, v in data["values"].items()}
+                        page.schedule(0.12)
+                    else:
+                        page.schedule()
             elif cmd in ("check", "distance", "export", "features", "measure"):
-                if app.busy or app.error or data.get("rev") != app.rev:
-                    raise ValueError("请等构建完成后再试")
-                result = app.call(dict(data, action=cmd))
+                with app.lock:
+                    page = app.selected(data)
+                    if page.busy or page.error or data.get("rev") != page.rev:
+                        raise ValueError("请等构建完成后再试")
+                result = app.call(dict(data, action=cmd, page=page.key))
                 if "file" in result:
                     return self.send_bytes(result["file"], "application/octet-stream")
                 return self.send_bytes(result)
@@ -361,17 +462,17 @@ def main():
     cli = argparse.ArgumentParser(
         description="CadMotion | live build123d preview and assembly motion"
     )
-    cli.add_argument("model", nargs="?", type=Path, default=DEMOS["carriage"])
+    cli.add_argument("models", nargs="*", type=Path)
     cli.add_argument("--port", type=int, default=0)
     cli.add_argument("--no-open", action="store_true")
     cli.add_argument("--pick", help=argparse.SUPPRESS)
     args = cli.parse_args()
     if args.pick:
-        sys.stdout.buffer.write(pick(args.pick).encode("utf-8"))
+        sys.stdout.buffer.write(json.dumps(pick(args.pick)).encode("utf-8"))
         return
     if not importlib.util.find_spec("build123d"):
         raise SystemExit("Missing build123d. Run python cm.py setup in the scripts directory.")
-    app = Studio(args.model)
+    app = Studio(args.models or [DEMOS["carriage"]])
     http = ThreadingHTTPServer(("127.0.0.1", args.port), AppHandler)
     # Some Windows hosts allocate low ephemeral ports that Chromium refuses to open.
     for _ in range(8):

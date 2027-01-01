@@ -1,4 +1,5 @@
 import * as T from "./three.js";
+import { createPages } from "./pages.js";
 import { createOrbit } from "./orbit.js";
 import { createReview } from "./review.js";
 import { createRuler } from "./ruler.js";
@@ -6,6 +7,9 @@ import { createAssemblyTree } from "./assembly_tree.js";
 const $ = (id) => document.getElementById(id),
   all = (sel) => [...document.querySelectorAll(sel)];
 const paths = {
+  plus: "M5 12h14M12 5v14",
+  sidebar: "M3 4h18v16H3zM10 4v16M6 8h1M6 12h1M6 16h1",
+  pages: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   pointer: "M4 3l5 17 3-7 7-3Z M12 13l7 7",
   plane: "M2 15l9-11 11 5-9 11ZM7 9l11 5M7 17l9-11",
   review:
@@ -113,6 +117,7 @@ let stopped = false,
   rev = 0,
   status = {},
   activePath = "",
+  displayedPage = null,
   pendingCheck = 0;
 let fraction = 0,
   loop = true,
@@ -203,9 +208,15 @@ const view = {
   target: () => ctl.target.clone(),
   parts: () => parts,
   clipped: (point) => clip && plane.distanceToPoint(point) < -1e-6,
-  clipPlanes: () => clip ? [plane] : null,
+  clipPlanes: () => (clip ? [plane] : null),
   pause: () => play(false),
-  ready: () => !!meta && !status.busy && !status.error && status.active === activePath,
+  ready: () =>
+    !!meta &&
+    status.page === displayedPage &&
+    status.rev === rev &&
+    !status.busy &&
+    !status.error &&
+    status.active === activePath,
   revision: () => rev,
   reviewActive: () => review.active,
 };
@@ -262,6 +273,7 @@ function frame(now) {
   renderer.render(scene, camera);
   ruler.draw();
   review.draw();
+  pages.capture(displayedPage, rev, renderer.domElement);
 }
 function resize() {
   let w = viewport.clientWidth,
@@ -377,7 +389,7 @@ function dispose(obj) {
     x.material?.map?.dispose();
     x.material?.dispose();
   });
-  scene.remove(obj);
+  obj.removeFromParent();
 }
 function floorScene() {
   dispose(grid);
@@ -412,7 +424,7 @@ function floorScene() {
   shadow.renderOrder = 30002;
   scene.add(shadow);
 }
-function makePart(p, i, buf, start) {
+function makePart(p, i, buf, start, root = scene, bounds = worldBox) {
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.BufferAttribute(new Float32Array(buf, start + p.offset, p.nv), 3));
   if (p.nf) {
@@ -420,10 +432,10 @@ function makePart(p, i, buf, start) {
     geo.computeVertexNormals();
   }
   geo.computeBoundingBox();
-  worldBox.union(geo.boundingBox);
+  bounds.union(geo.boundingBox);
   const node = new T.Group();
   node.matrixAutoUpdate = false;
-  scene.add(node);
+  root.add(node);
   let mesh, edge;
   if (p.kind === "mesh") {
     mesh = new T.Mesh(
@@ -438,7 +450,7 @@ function makePart(p, i, buf, start) {
         polygonOffsetUnits: 1,
       }),
     );
-    if (p.nf < 350000) {
+    if (p.nf < 350000 && root === scene) {
       edge = new T.LineSegments(
         new T.EdgesGeometry(geo, 28),
         new T.LineBasicMaterial({ color: 0x253a4a, transparent: true, opacity: 0.34 }),
@@ -770,6 +782,112 @@ function buildRail() {
     $("markers").append(b);
   }
 }
+function decode(buf) {
+  const n = new DataView(buf).getUint32(0, true);
+  return { info: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), offset: 4 + n };
+}
+
+// Render inactive files on one reusable, small canvas. No model scripts run here.
+let thumbRenderer;
+function preview(buf) {
+  if (!thumbRenderer) {
+    thumbRenderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+    thumbRenderer.setSize(474, 300, false);
+  }
+  const { info, offset } = decode(buf);
+  const root = new T.Scene(),
+    box = new T.Box3(),
+    cam = new T.OrthographicCamera();
+  for (const light of scene.children) if (light.isLight) root.add(light.clone());
+  try {
+    const items = info.parts.map((p, i) => makePart(p, i, buf, offset, root, box));
+    const [a, b, t] = bracket(info.start, info);
+    box.makeEmpty();
+    for (const p of items) {
+      posed(p, items, a, b, t);
+      p.node.matrix.copy(p.base);
+      p.node.matrixWorldNeedsUpdate = true;
+      box.union(p.geo.boundingBox.clone().applyMatrix4(p.base));
+    }
+    const size = Math.max(0.001, box.getSize(new Vec()).length());
+    const c = box.getCenter(new Vec());
+    const flat = items.every((p) => !p.solid) && box.max.z - box.min.z < 0.0001;
+    cam.up.set(0, flat ? 1 : 0, flat ? 0 : 1);
+    cam.position.copy(c).addScaledVector(flat ? Z : new Vec(1.95, -1.88, 1.18).normalize(), size * 4);
+    cam.lookAt(c);
+    cam.updateMatrixWorld();
+    const projected = box.applyMatrix4(cam.matrixWorldInverse).getSize(new Vec());
+    cam.top = Math.max(projected.y, projected.x / 1.58, size * 0.01) * 0.62;
+    cam.right = cam.top * 1.58;
+    cam.bottom = -cam.top;
+    cam.left = -cam.right;
+    cam.near = size * 0.001;
+    cam.far = size * 10;
+    cam.updateProjectionMatrix();
+    thumbRenderer.render(root, cam);
+    return thumbRenderer.domElement;
+  } finally {
+    dispose(root);
+  }
+}
+
+const pageViews = new Map();
+function rememberPage() {
+  if (!meta || !displayedPage) return;
+  play(false);
+  renderer.render(scene, camera);
+  pages.capture(displayedPage, rev, renderer.domElement, true);
+  pageViews.set(displayedPage, {
+    names: JSON.stringify(parts.map((p) => p.name)),
+    position: camera.position.clone(),
+    orientation: camera.quaternion.clone(),
+    target: ctl.target.clone(),
+    zoom: camera.zoom,
+    near: camera.near,
+    far: camera.far,
+    span,
+    clip,
+    clipAxis,
+    clipU,
+    sign,
+    expl,
+    fraction,
+    steps: !!plan,
+    backwards,
+    normalTime,
+    speed: $("speed").value,
+    loop: plan ? oldLoop : loop,
+    visibleEdges,
+    visibleGrid,
+    hidden: new Set(hidden),
+    selection: new Set(selection),
+    motions: new Map(motions),
+    manualAxis,
+    isolation: beforeIsolation && new Set(beforeIsolation),
+    search: $("search").value,
+    notes: $("reviewVisible").getAttribute("aria-pressed"),
+    rulers: $("rulerEye").getAttribute("aria-pressed"),
+    tree: assembly.snapshot(),
+  });
+}
+function restorePage(saved) {
+  if (saved.steps && meta.stages?.length) {
+    stepView(saved.backwards);
+    play(false);
+    seek(saved.fraction);
+  }
+  camera.position.copy(saved.position);
+  camera.quaternion.copy(saved.orientation);
+  ctl.target.copy(saved.target);
+  camera.zoom = saved.zoom;
+  camera.near = saved.near;
+  camera.far = saved.far;
+  span = saved.span;
+  resize();
+  ctl.update();
+  review.show(saved.notes === "true");
+  ruler.show(saved.rulers === "true");
+}
 function newScene(buf, s) {
   if (plan) exitSteps();
   const wasPlaying = playing;
@@ -779,35 +897,48 @@ function newScene(buf, s) {
     dispose(p.node);
     dispose(p.cap);
   }
-  const n = new DataView(buf).getUint32(0, true);
-  meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  const { info, offset } = decode(buf);
+  meta = info;
   worldBox = new T.Box3();
-  parts = meta.parts.map((p, i) => makePart(p, i, buf, 4 + n));
+  parts = meta.parts.map((p, i) => makePart(p, i, buf, offset));
   for (const p of parts) p.seqShift = new Vec();
   $("assemble").hidden = !meta.stages?.length;
 
-  const keep = activePath === s.active && previous === parts.map((p) => p.name).join("|");
+  const pageChanged = displayedPage !== s.page;
+  const keep = !pageChanged && activePath === s.active && previous === parts.map((p) => p.name).join("|");
+  const last = pageViews.get(s.page);
+  const saved = !keep && last?.names === JSON.stringify(parts.map((p) => p.name)) ? last : null;
+  displayedPage = s.page;
+  pageViews.delete(s.page);
   activePath = s.active;
-  review.bind(activePath);
+  review.bind(activePath, pageChanged);
   rev = s.rev;
-  ruler.bind(activePath, rev);
+  ruler.bind(activePath, pageChanged);
   center = worldBox.getCenter(new Vec());
   unit = Math.max(worldBox.getSize(new Vec()).length(), 0.001);
   ray.params.Line.threshold = unit * 0.006;
   ray.params.Points.threshold = unit * 0.01;
   if (!keep) {
     $("right").scrollTop = 0;
-    fraction = meta.start;
-    clip = !!meta.section;
-    clipAxis = meta.section?.[0] || "Y";
-    clipU = meta.section?.[1] ?? 0.5;
-    sign = 1;
-    expl = 0;
-    resetVisibility();
-    selection.clear();
-    $("search").value = "";
-    motions.clear();
-    manualAxis = "Z";
+    fraction = saved ? (saved.steps ? saved.normalTime : saved.fraction) : meta.start;
+    clip = saved?.clip ?? !!meta.section;
+    clipAxis = saved?.clipAxis ?? meta.section?.[0] ?? "Y";
+    clipU = saved?.clipU ?? meta.section?.[1] ?? 0.5;
+    sign = saved?.sign ?? 1;
+    expl = saved?.expl ?? 0;
+    hidden = saved?.hidden ?? new Set();
+    selection = saved?.selection ?? new Set();
+    beforeIsolation = saved?.isolation ?? null;
+    $("search").value = saved?.search ?? "";
+    motions = saved?.motions ?? new Map();
+    manualAxis = saved?.manualAxis ?? "Z";
+    visibleGrid = saved?.visibleGrid ?? true;
+    visibleEdges = saved?.visibleEdges ?? true;
+    loop = saved?.loop ?? true;
+    $("speed").value = saved?.speed ?? "1×";
+    active("grid", visibleGrid);
+    active("edges", visibleEdges);
+    active("loop", loop);
   }
   for (const p of parts) {
     let v = p.center.clone().sub(center);
@@ -842,7 +973,7 @@ function newScene(buf, s) {
   $("offset").step = 0.01;
   $("angle").step = 0.1;
   createParams();
-  assembly.bind(activePath);
+  assembly.bind(activePath, saved?.tree, pageChanged);
   renderTree();
   resetReport();
   refreshVisibility();
@@ -851,21 +982,34 @@ function newScene(buf, s) {
   section();
   selectInfo();
   resize();
-  if (!keep) {
+  if (saved) restorePage(saved);
+  else if (!keep) {
     if (parts.every((p) => !p.solid) && worldBox.max.z - worldBox.min.z < 0.0001) orient(Z);
     else home();
   } else if (wasPlaying) play(true);
   invalidate();
 }
-function bracket(t) {
+function bracket(t, model = meta) {
   let a = 0,
-    z = meta.times.length - 1;
+    z = model.times.length - 1;
   while (z - a > 1) {
     const n = (a + z) >> 1;
-    if (meta.times[n] < t) a = n;
+    if (model.times[n] < t) a = n;
     else z = n;
   }
-  return [a, z, (t - meta.times[a]) / (meta.times[z] - meta.times[a])];
+  return [a, z, (t - model.times[a]) / (model.times[z] - model.times[a])];
+}
+function posed(p, items, a, b, t) {
+  const m = p.base.identity();
+  if (p.keys) {
+    const v = p.keys[a].map((e, i) => e + (p.keys[b][i] - e) * t);
+    const q = new T.Quaternion().setFromAxisAngle(p.direction, (v[3] * Math.PI) / 180);
+    m.compose(new Vec(...v).add(p.pivot), q, new Vec(...v.slice(4))).multiply(
+      new Mat().makeTranslation(-p.pivot.x, -p.pivot.y, -p.pivot.z),
+    );
+  }
+  if (p.parent >= 0) m.premultiply(items[p.parent].base);
+  return m;
 }
 function seek(t, clear = true) {
   if (!meta) return;
@@ -878,15 +1022,7 @@ function seek(t, clear = true) {
   const [a, b, lerp] = bracket(fraction),
     mix = (x, y) => x + (y - x) * lerp;
   for (const p of parts) {
-    let m = p.base.identity();
-    if (p.keys) {
-      let v = p.keys[a].map((e, i) => mix(e, p.keys[b][i])),
-        q = new T.Quaternion().setFromAxisAngle(p.direction, (v[3] * Math.PI) / 180);
-      m.compose(new Vec(...v).add(p.pivot), q, new Vec(...v.slice(4))).multiply(
-        new Mat().makeTranslation(-p.pivot.x, -p.pivot.y, -p.pivot.z),
-      );
-    }
-    if (p.parent >= 0) m.premultiply(parts[p.parent].base);
+    const m = posed(p, parts, a, b, lerp);
     const manual = motions.get(p.i);
     if (manual) {
       const factor = manual.animate ? 0.5 - 0.5 * Math.cos(fraction * 2 * Math.PI) : 1;
@@ -1188,6 +1324,12 @@ function manualInfo() {
   all("#directions button").forEach((b) => b.classList.toggle("active", b.textContent === manualAxis));
 }
 let paramTimer;
+async function flushParams() {
+  if (!paramTimer) return;
+  clearTimeout(paramTimer);
+  paramTimer = null;
+  await send("params", { values: Object.fromEntries(meta.params.map((p) => [p.label, p.value])), rev });
+}
 function createParams() {
   let box = $("params");
   box.replaceChildren();
@@ -1206,14 +1348,7 @@ function createParams() {
       out.textContent = displayParam();
       tint(slider);
       clearTimeout(paramTimer);
-      paramTimer = setTimeout(
-        () =>
-          send("params", {
-            values: Object.fromEntries(meta.params.map((p) => [p.label, p.value])),
-            rev,
-          }),
-        260,
-      );
+      paramTimer = setTimeout(flushParams, 260);
     };
     box.append(row, slider);
   }
@@ -1303,8 +1438,8 @@ document.addEventListener("click", (e) => {
 });
 async function send(cmd, data = {}) {
   try {
-    const s = await api(cmd, data);
-    if (!stopped) status = s;
+    const s = await api(cmd, { ...data, page: status.page });
+    if (!stopped && s.page === status.page) status = s;
     return s;
   } catch (e) {
     note(e.message);
@@ -1312,21 +1447,30 @@ async function send(cmd, data = {}) {
 }
 on("edit", () => send("edit"));
 on("file", () => send("edit"));
-on("open", async () => {
-  if (!review.canLeave()) return;
-  $("open").disabled = true;
-  await send("open");
-  $("open").disabled = false;
-});
+let changing = false,
+  sequence = 0;
+async function changePage(cmd, data = {}) {
+  if (stopped || changing || !review.canLeave()) return;
+  changing = true;
+  const ticket = ++sequence;
+  $("open").disabled = $("addPage").disabled = true;
+  $("modelPanel").inert = true;
+  try {
+    await flushParams();
+    const s = await api(cmd, data);
+    if (!stopped) await present(s, ticket);
+  } catch (e) {
+    note(e.message);
+  } finally {
+    changing = false;
+    $("modelPanel").inert = !status.page || displayedPage !== status.page;
+    $("open").disabled = $("addPage").disabled = false;
+  }
+}
 on("reload", () => send("reload"));
 on("watch", () => send("watch", { watch: !status.watch }));
 all("[data-example]").forEach(
-  (e) =>
-    (e.onclick = () => {
-      if (!review.canLeave()) return;
-      clearTimeout(paramTimer);
-      send("example", { key: e.dataset.example });
-    }),
+  (e) => (e.onclick = () => changePage("example", { key: e.dataset.example })),
 );
 on("stop", async () => {
   if (!review.canLeave()) return;
@@ -1352,7 +1496,7 @@ on("banner", $("details").onclick);
 on("about", () =>
   dialog(
     "CadMotion 使用说明",
-    "点击量尺或批注右侧的眼睛，可分别显示或隐藏标注。按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可复制当前视角和批注，单独隐藏或按平面隐藏的内容不计入截图，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n按住左键拖动可连续翻过顶部和底部。右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 保持方向并适配窗口    H 恢复等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
+    "左侧页面栏可多选添加模型。拖动缩略图排序，Page Up / Page Down 翻页。点页面栏右上角的方格查看总览。关闭页会保留源文件。\n\n点击量尺或批注右侧的眼睛，可分别显示或隐藏标注。按 M 开启智能测量，依次选取点、边或面。每把量尺可以独立显示直线和 X、Y、Z 距离。\n\n按 A 进入批注，V 选择标记。点选平面画箭头和笔迹，文字附着于参考点。普通模式点击卡片或编号可读全文。点击「复制截图」可复制当前视角和批注，单独隐藏或按平面隐藏的内容不计入截图，再按 Ctrl+V 粘贴。\n\n打开可信的 .py 文件，保存后自动更新。也可打开 .step、.stp 或 .stl。\n\n按住左键拖动可连续翻过顶部和底部。右键平移，滚轮缩放。点击坐标轴切换方向，双击零件只显示它。点击眼睛切换组、主体或对象的显示，右键编辑标签。Ctrl 多选后测距。\n\nF 保持方向并适配窗口    H 恢复等轴视图    E 轮廓    G 网格\nC 剖切    R 重新生成    空格 播放或暂停\nEsc 清除选择    方向键 逐步移动时间轴\n\n试动绕零件包围盒中心，沿世界坐标轴调整。上层零件的运动会传给子件。检查使用当前可见实体，忽略视觉剖切，包含试动与分解偏移。\n\n脚本定义的是运动学轨迹。分步拆装独立于运动时间轴。未计算受力、变形和摩擦。",
   ),
 );
 on("fit", fit);
@@ -1454,6 +1598,7 @@ on("distance", () => inspect("distance"));
 on("export", () => inspect("export"));
 on("defaults", () => {
   clearTimeout(paramTimer);
+  paramTimer = null;
   send("params", { rev, values: {} });
 });
 all("#directions button").forEach(
@@ -1585,7 +1730,9 @@ viewport.ondblclick = (e) => {
 };
 window.addEventListener("keydown", (e) => {
   if ((e.key === " " || e.key === "Enter") && e.target.matches(".layerEye")) return;
-  if ($("reviewDialog").open || $("copyDialog").open || $("classDialog").open || review.key(e)) return;
+  if ($("reviewDialog").open || $("copyDialog").open || $("classDialog").open || $("dialog").open) return;
+  if (changing || pages.key(e) || !status.page || displayedPage !== status.page || review.key(e)) return;
+  if (e.key === " " && e.target.closest("#pageBar,#togglePages")) return;
   if (
     e.ctrlKey ||
     e.altKey ||
@@ -1623,41 +1770,117 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   }
 });
+const pages = createPages({
+  api,
+  icon,
+  change: changePage,
+  preview,
+  requestFrame: invalidate,
+  pause: () => {
+    if (!meta || displayedPage !== status.page) return;
+    play(false);
+    renderer.render(scene, camera);
+    pages.capture(displayedPage, rev, renderer.domElement, true);
+  },
+});
+function releaseScene() {
+  if (plan) exitSteps();
+  play(false);
+  if (review.active) $("reviewDone").click();
+  ruler.close();
+  for (const p of parts) {
+    dispose(p.node);
+    dispose(p.cap);
+  }
+  dispose(grid);
+  dispose(shadow);
+  grid = shadow = meta = displayedPage = null;
+  parts = [];
+  activePath = "";
+  rev = 0;
+  selection.clear();
+  liveDistance(true);
+  $("count").textContent = "0";
+  $("tree").replaceChildren();
+}
+function waitForPage(s, waiting) {
+  $("pageHost").classList.toggle("waiting", waiting);
+  $("modelPanel").inert = waiting || changing;
+  $("pageWait").hidden = !waiting;
+  if (!waiting) return;
+  const empty = !s.page;
+  document.title = empty ? "CadMotion" : s.filename + " · CadMotion";
+  $("pageMessage").textContent = empty ? "添加模型页" : s.error ? "当前页构建失败" : "正在构建模型";
+  $("pageInfo").textContent = empty
+    ? "可同时打开多个 STEP、STL 或可信 Python 文件。"
+    : s.error
+      ? s.filename + "\n" + s.error.trim().split("\n").pop()
+      : s.filename;
+  $("pageWait").querySelector(".progress").hidden = empty || !!s.error;
+  $("pageAction").hidden = !empty && !s.error;
+  $("pageAction").textContent = empty ? "打开文件" : "重新生成";
+  $("pageAction").onclick = () => (empty ? changePage("open") : send("reload"));
+}
+async function present(s, ticket) {
+  if (ticket !== sequence || stopped) return;
+  if (s.page !== status.page) {
+    if (displayedPage === status.page && s.pages.some((p) => p.id === displayedPage)) rememberPage();
+    if (!s.rev && meta) releaseScene();
+    resetReport();
+    clearTimeout(paramTimer);
+    paramTimer = null;
+    $("left").classList.remove("extended");
+    $("right").classList.remove("extended");
+  }
+  status = s;
+  pages.sync(s);
+  for (const id of pageViews.keys()) if (!s.pages.some((p) => p.id === id)) pageViews.delete(id);
+  $("filename").textContent = s.filename;
+  $("file").title = s.path;
+  $("file").disabled = $("edit").disabled = !s.path.toLowerCase().endsWith(".py");
+  $("watch").disabled = $("reload").disabled = !s.page;
+  $("watch").classList.toggle("paused", !s.watch);
+  $("watch").lastElementChild.textContent = s.watch ? "实时同步" : "已暂停";
+  $("status").className = s.error ? "err" : s.busy ? "busy" : "";
+  $("status").lastElementChild.textContent = !s.page
+    ? "就绪"
+    : s.error
+      ? "构建失败"
+      : s.busy
+        ? "正在构建"
+        : "构建成功";
+  $("cost").textContent = s.ms ? (s.ms >= 1000 ? (s.ms / 1000).toFixed(2) + " s" : s.ms + " ms") : "";
+  $("banner").hidden = !s.error;
+  $("banner").textContent = s.error
+    ? (s.rev ? "保留本页上次模型 · " : "") + s.error.trim().split("\n").pop() + "  ·  查看详情"
+    : "";
+  const switching = displayedPage !== s.page || !s.page;
+  if (switching) {
+    waitForPage(s, true);
+    $("rulerToggle").disabled = $("reviewToggle").disabled = $("capture").disabled = true;
+    $("rulerEye").disabled = $("reviewVisible").disabled = true;
+    $("info").textContent = "";
+  }
+  $("export").disabled = !s.rev || !!s.error || s.busy;
+  if (!s.rev) return;
+  if (switching || s.rev !== rev) {
+    const buf = await api("mesh?page=" + s.page + "&v=" + s.rev);
+    if (ticket !== sequence || stopped) return;
+    waitForPage(s, false);
+    newScene(buf, s);
+  }
+}
 let fails = 0;
 async function poll() {
   if (stopped) return;
+  const ticket = sequence;
   try {
+    if (changing) return;
     const s = await api("state");
-    status = s;
+    await present(s, ticket);
     fails = 0;
-    $("filename").textContent = s.filename;
-    $("file").title = s.path;
-    $("file").disabled = !s.path.toLowerCase().endsWith(".py");
-    $("edit").disabled = $("file").disabled;
-    $("watch").lastElementChild.textContent = s.watch ? "实时同步" : "已暂停";
-    $("watch").classList.toggle("paused", !s.watch);
-    $("status").className = s.error ? "err" : s.busy ? "busy" : "";
-    $("status").lastElementChild.textContent = s.error ? "构建失败" : s.busy ? "正在重建" : "构建成功";
-    $("cost").textContent = s.ms ? (s.ms >= 1000 ? (s.ms / 1000).toFixed(2) + " s" : s.ms + " ms") : "";
-    $("banner").hidden = !s.error;
-    $("banner").textContent = s.error
-      ? (meta ? "保留上次模型 · " : "") + s.error.trim().split("\n").pop() + "  ·  查看详情"
-      : "";
-    if (!meta && !s.error) {
-      $("loading").querySelector("b").textContent = "正在构建模型";
-      $("loading").querySelector("small").textContent = "加载本地 CAD 内核";
-      $("loading").querySelector(".progress").hidden = false;
-    }
-    if (!meta && s.error) {
-      $("loading").querySelector("b").textContent = "构建失败";
-      $("loading").querySelector("small").textContent = "点击错误信息查看详情，修正后保存脚本";
-      $("loading").querySelector(".progress").hidden = true;
-    }
-    if (s.rev !== rev && s.rev) {
-      const buf = await api("mesh?v=" + s.rev);
-      newScene(buf, s);
-    }
   } catch (e) {
+    if (ticket !== sequence) return;
     if (++fails === 2) {
       $("status").className = "err";
       $("status").lastElementChild.textContent = "连接异常";

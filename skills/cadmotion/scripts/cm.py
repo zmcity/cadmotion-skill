@@ -137,7 +137,7 @@ def parser():
     new.add_argument("template", choices=sorted(p.stem for p in EXAMPLES.glob("*.py")))
     new.add_argument("target", type=Path)
     view = commands.add_parser("preview", help="Launch a loopback-only WebGL viewer")
-    view.add_argument("model", nargs="?", type=Path, default=EXAMPLES / "carriage.py")
+    view.add_argument("models", nargs="*", type=Path, help="One model per page")
     view.add_argument("--port", type=int, default=0)
     view.add_argument("--no-open", action="store_true")
     for cmd, help_text in [
@@ -186,15 +186,24 @@ def main():
             out.write((EXAMPLES / (args.template + ".py")).read_bytes())
         print(args.target.resolve())
         return 0
-    model = args.model.resolve()
-    if not model.is_file() or model.suffix.lower() not in (".py", ".step", ".stp", ".stl"):
-        raise ValueError(f"Expected a trusted .py, .step, .stp or .stl file: {model}")
+    models = (
+        (args.models or [EXAMPLES / "carriage.py"]) if args.command == "preview" else [args.model]
+    )
+    models = [p.resolve() for p in models]
+    for model in models:
+        if not model.is_file() or model.suffix.lower() not in (
+            ".py",
+            ".step",
+            ".stp",
+            ".stl",
+        ):
+            raise ValueError(f"Expected a trusted .py, .step, .stp or .stl file: {model}")
     if not available():
         return diagnose()
     if args.command == "preview":
         if not 0 <= args.port <= 65535:
             raise ValueError("Port must be between 0 and 65535")
-        cmd = [str(HERE / "run.py"), str(model), "--port", str(args.port)]
+        cmd = [str(HERE / "run.py"), *map(str, models), "--port", str(args.port)]
         if args.no_open:
             cmd.append("--no-open")
     else:

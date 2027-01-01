@@ -455,9 +455,9 @@ export function createReview(view) {
     syncVisibility();
     invalidate();
   };
-  function bind(path) {
+  function bind(path, fresh) {
     clearHover();
-    if (file?.path === path) {
+    if (!fresh && file?.path === path) {
       invalidate();
       return;
     }
@@ -891,6 +891,11 @@ export function createReview(view) {
   }
   return {
     bind,
+    show(value) {
+      shown = value;
+      syncVisibility();
+      invalidate();
+    },
     update,
     draw,
     key,

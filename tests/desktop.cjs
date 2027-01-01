@@ -163,6 +163,8 @@ async function main() {
     await p.waitForSelector('#count:text-is("5")', { timeout: 48000 });
     await p.waitForSelector(".groupRow .bodyRow .node");
     assert.equal(await p.locator("#tree > .groupRow").count(), 2);
+    // Use the full-width viewport for the existing pointer fixtures.
+    if (await p.locator("#pageBar").isVisible()) await p.click("#togglePages");
     await checkOrbit(p);
     const first = p.locator(".groupRow").first();
     await first.locator(".groupEye").click();

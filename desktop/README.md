@@ -2,6 +2,12 @@
 
 Windows x64 便携应用。完整解压到短路径后打开 `CadMotion.exe`。保留整个文件夹。二维绘图由 Electron 直接运行。三维预览与命令行使用随包的 CPython 3.14.6、build123d 0.15.0 和 manifold3d。使用时无需安装 Python、Node.js 或其他运行库管理器。
 
+## 多页预览
+
+点左侧「添加页」或顶部「打开文件」可多选模型。页面栏在模型树左侧，按顺序显示缩略图和文件名。拖动缩略图调整顺序，点方格按钮查看全部页面，点窗口左上角的侧栏按钮收起或展开。Page Up / Page Down 可前后翻页。点击 × 关闭页面，保留模型文件。
+
+每页分别保留相机、零件显隐、剖切、试动和参数。切换时暂停运动。单击同一文件会返回已有页。窗口关闭后，页面列表和临时视角会清空，已经写入文件的量尺、批注和分类保留。打开多个 Python 脚本时，每个脚本都会执行，选择前请确认来源可信。
+
 ## 快速画图
 
 三维窗口的模型树按「组 → 主体 → 对象」组织。右侧眼睛可以逐级显示或隐藏。右键行名可编辑标签，并可给对象换组、换主体。「标签」面板独立控制跨组的同类对象。部分隐藏时，Shift+点击眼睛可全部显示。
@@ -25,6 +31,7 @@ Windows x64 便携应用。完整解压到短路径后打开 `CadMotion.exe`。�
 
 ```powershell
 .\CadMotion.exe --preview
+.\CadMotion.exe --preview ".\plate.step" ".\cover.stl" ".\slide.py"
 .\CadMotionCLI.cmd doctor
 .\CadMotionCLI.cmd check .\plate.py
 ```

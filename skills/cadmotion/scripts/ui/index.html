@@ -10,9 +10,11 @@
     <link rel="stylesheet" href="/review.css" />
     <link rel="stylesheet" href="/assembly_tree.css" />
     <link rel="stylesheet" href="/ruler.css" />
+    <link rel="stylesheet" href="/pages.css" />
   </head>
   <body>
     <header>
+      <button class="icon" id="togglePages" data-i="sidebar" aria-label="页面栏" aria-controls="pageBar" aria-expanded="true" title="收起页面栏"></button>
       <div class="brand"><img src="/mark.svg" alt="" />CadMotion</div>
       <button class="icon" id="toggleTree" style="display: none" data-i="tree" title="模型树"></button
       ><button id="file" title="在编辑器中打开源文件">
@@ -69,7 +71,7 @@
           <button data-example="owl">猫头鹰 · 可涂色白模</button>
         </div>
       </div>
-      <button id="open" class="primary" title="打开文件" aria-label="打开文件">
+      <button id="open" class="primary" title="打开文件 · 支持多选，每个文件单独一页" aria-label="打开文件">
         <i data-i="folder"></i><span>打开文件</span>
       </button>
       <button
@@ -82,6 +84,7 @@
       <div class="drop">
         <button class="icon" id="more" data-i="more" title="导出与服务选项"></button>
         <div class="menu" id="commands" hidden>
+          <button id="closePage"><i data-i="x"></i>关闭当前页</button>
           <button id="edit"><i data-i="code"></i>编辑源文件</button
           ><button id="export"><i data-i="download"></i>导出当前姿态 STEP</button
           ><button id="details"><i data-i="terminal"></i>构建日志</button
@@ -90,7 +93,19 @@
         </div>
       </div>
     </header>
-    <main>
+    <div id="desk">
+      <nav id="pageBar" aria-label="模型页面">
+        <div class="heading">
+          <h2>页面</h2><b class="badge" id="pageCount">0</b><span class="space"></span>
+          <button id="overview" class="icon" title="全部页面 · 缩略图总览" aria-label="全部页面" data-i="pages"></button>
+        </div>
+        <div id="pageTabs" role="tablist" aria-orientation="vertical" aria-label="打开的模型"></div>
+        <button id="addPage" title="添加模型页 · 可多选文件" aria-label="添加模型页">
+          <i data-i="plus"></i>添加页
+        </button>
+      </nav>
+      <div id="pageHost">
+    <main id="modelPanel">
       <aside id="left">
         <div class="heading">
           <h2>模型树</h2>
@@ -347,11 +362,28 @@
         </section>
       </aside>
     </main>
+    <section id="pageWait" hidden>
+      <img src="/mark.svg" alt="" width="48" />
+      <h2 id="pageMessage" role="status"></h2>
+      <p id="pageInfo"></p>
+      <div class="progress"></div>
+      <button class="primary" id="pageAction" hidden></button>
+    </section>
+      </div>
+    </div>
     <footer>
       <button id="status"><em></em><span>启动中</span></button><span class="sep"></span
       ><span id="cost"></span><span class="space"></span><span id="info"></span><span class="sep"></span
       ><span>正交视图</span><span class="sep"></span><span>mm</span>
     </footer>
+    <dialog id="pageDialog" aria-labelledby="pageTitle">
+      <div class="heading">
+        <h2 id="pageTitle">全部页面</h2><span class="space"></span>
+        <button id="addFromGrid"><i data-i="plus"></i>添加页</button>
+        <button class="icon" id="closeGrid" title="关闭总览" aria-label="关闭总览" data-i="x"></button>
+      </div>
+      <div id="pageGrid"></div>
+    </dialog>
     <dialog id="classDialog" aria-labelledby="classTitle">
       <form id="classForm">
         <div class="heading">

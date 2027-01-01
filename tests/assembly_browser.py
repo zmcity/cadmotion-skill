@@ -17,6 +17,8 @@ def check(p, url, model):
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.on("dialog", lambda d: d.accept())
     p.set_default_timeout(16000)
+    # The pointer fixtures below use the full-width viewport.
+    p.add_init_script("sessionStorage.setItem('cadmotion.pages','closed')")
     p.goto(url)
     loc = p.locator
 

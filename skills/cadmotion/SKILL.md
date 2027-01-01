@@ -30,6 +30,8 @@ Windows 桌面版自带 Python 与 build123d。存在 `%LOCALAPPDATA%/CadMotion/
 
 ## 设计评审
 
+展示或对比多个文件时，在同一次 `--preview` 或 `cm.py preview` 命令中依次传入所有可信模型路径，使用同一窗口的多页预览。左侧页面栏显示缩略图，支持多选添加、拖动排序和切换页面。每页有独立的视角、参数和标注。页面列表仅在当前预览服务中保留。详见[环境与预览](references/environment.md)。
+
 装配树只展示「组 → 主体 → 对象」。按模块设 `group`，按模块内组成部分设 `body`，用稳定且唯一的 `name` 标识对象。`group_tags`、`body_tags`、`tags` 分别声明各级标签。标签用于跨层级显隐，和运动父子关系分开处理。用户编辑过分类时同时参考同目录的 `.cadmotion-tree.json`。详见[装配分类](references/modeling.md)。
 
 用户要求测量三维模型时，直接用桌面应用的 `--preview` 加上可信模型绝对路径启动新预览，或用 `cm.py preview`。`$cmdesign` 单独启动时打开的是二维画板。更新量尺功能后应重新启动对应的三维预览服务，已有进程不会自动加载新的后端。

@@ -34,11 +34,12 @@ function parse(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
-    if (key === "--preview" && (!argv[i + 1] || argv[i + 1].startsWith("--"))) {
-      args.preview = "";
+    if (key === "--preview") {
+      args.preview ??= [];
+      while (argv[i + 1] && !argv[i + 1].startsWith("--")) args.preview.push(argv[++i]);
       continue;
     }
-    if (["--output-dir", "--name", "--input", "--prompt", "--preview"].includes(key)) {
+    if (["--output-dir", "--name", "--input", "--prompt"].includes(key)) {
       if (!argv[i + 1] || argv[i + 1].startsWith("--")) throw Error("缺少参数 " + key);
       args[key.slice(2)] = argv[++i];
     } else if (!key.startsWith("-") && key.endsWith(".json")) args.input = key;
@@ -165,11 +166,11 @@ function openEditor() {
     if (options.job) app.quit();
   });
 }
-function openPreview(model) {
+function openPreview(models) {
   const exe = app.isPackaged ? python : process.env.CADMOTION_DEV_PYTHON;
   if (!exe || !fs.existsSync(exe)) throw Error("找不到随包 CAD 解释器");
   const args = ["-B", "-E", "-s", "-X", "utf8", path.join(cad, "run.py"), "--no-open"];
-  if (model) args.push(path.resolve(model));
+  for (const model of models) args.push(path.resolve(model));
   const win = windowFor(true);
   const child = spawn(exe, args, { cwd: cad, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   workers.add(child);
@@ -251,24 +252,24 @@ ipcMain.handle("section:model", async (event) => {
   check(event);
   const choice = await dialog.showOpenDialog(editor, {
     title: "打开可信模型或脚本",
-    properties: ["openFile"],
+    properties: ["openFile", "multiSelections"],
     filters: [{ name: "CAD", extensions: ["py", "step", "stp", "stl"] }],
   });
   if (choice.canceled) return;
-  const model = choice.filePaths[0];
+  const scripts = choice.filePaths.filter((file) => file.toLowerCase().endsWith(".py"));
   if (
-    model.toLowerCase().endsWith(".py") &&
+    scripts.length &&
     dialog.showMessageBoxSync(editor, {
       type: "warning",
       message: "脚本会以你的权限执行，保存时重新运行。仅打开可信文件。",
-      detail: model,
+      detail: scripts.join("\n"),
       buttons: ["取消", "打开可信脚本"],
       cancelId: 0,
     }) !== 1
   )
     return;
   try {
-    openPreview(model);
+    openPreview(choice.filePaths);
   } catch (err) {
     error(err.message);
   }

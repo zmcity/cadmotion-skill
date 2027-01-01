@@ -363,6 +363,34 @@ def analyse(objs, meta, msg):
     )
 
 
+def worker_request(pages, msg):
+    """Reuse exact solids and feature indexes only for the requested model page."""
+    key = msg.get("page")
+    if msg["action"] == "discard":
+        for removed in msg["keys"]:
+            pages.pop(removed, None)
+        return {}
+    if msg["action"] == "build":
+        try:
+            objs, meta, data, deps = scene(Path(msg["path"]), msg["params"])
+        finally:
+            # The model namespace may hold additional shapes or Python callbacks.
+            cm._state = None
+        pages[key] = {"rev": msg["rev"], "objs": objs, "meta": meta}
+        return {"data": data, "deps": deps}
+    page = pages.get(key)
+    if not page or page["rev"] != msg["rev"]:
+        raise RuntimeError("模型已变化，请重新生成后再试。")
+    if msg["action"] in ("features", "measure"):
+        if "ruler" not in page:
+            from ruler import Ruler
+
+            page["ruler"] = Ruler(page["objs"], page["meta"])
+        ruler = page["ruler"]
+        return ruler.index() if msg["action"] == "features" else ruler.measure(msg["pairs"])
+    return analyse(page["objs"], page["meta"], msg)
+
+
 def worker(conn):
     global b, np
     sys.dont_write_bytecode = True
@@ -372,10 +400,7 @@ def worker(conn):
     except Exception:
         conn.send(dict(error=traceback.format_exc()))
         return
-    objs = []
-    meta = []
-    rev = 0
-    ruler = None
+    pages = {}
     while True:
         try:
             msg = conn.recv()
@@ -385,27 +410,11 @@ def worker(conn):
         stream = io.StringIO()
         try:
             with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
-                if msg["action"] == "build":
-                    objs, meta, data, deps = scene(Path(msg["path"]), msg["params"])
-                    ruler = None
-                    rev = msg["rev"]
-                    result = dict(data=data, deps=deps)
-                else:
-                    if rev != msg["rev"]:
-                        raise RuntimeError("模型已变化，请重新加载后再试。")
-                    if msg["action"] in ("features", "measure"):
-                        if ruler is None:
-                            from ruler import Ruler
-
-                            ruler = Ruler(objs, meta)
-                        result = (
-                            ruler.index()
-                            if msg["action"] == "features"
-                            else ruler.measure(msg["pairs"])
-                        )
-                    else:
-                        result = analyse(objs, meta, msg)
+                result = worker_request(pages, msg)
         except BaseException:
             result = dict(error=traceback.format_exc()[-4000:])
-        result.update(ms=round((time.perf_counter() - start) * 1000), log=stream.getvalue()[-2000:])
+        result.update(
+            ms=round((time.perf_counter() - start) * 1000),
+            log=stream.getvalue()[-2000:],
+        )
         conn.send(result)

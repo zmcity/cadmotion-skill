@@ -22,6 +22,20 @@ Windows x64 桌面应用内置 Python 和 build123d。绘图窗口直接由 Elec
 
 ![直线滑台示例在远端工位的 CadMotion 预览](docs/cadmotion.png)
 
+## 多页展示
+
+在三维窗口左侧点「添加页」或顶部「打开文件」，可一次选中多个 STEP、STP、STL 或可信 Python 模型。每个文件独占一页。左侧缩略图显示模型和页码，右邻的模型树只对应当前页。点缩略图切换，拖动排序，点右上角的方格查看全部页面。也可以用 Page Up 和 Page Down 翻页。窗口较窄时点左上角的侧栏按钮展开页面。
+
+![多页缩略图栏和当前模型](docs/pages.png)
+
+切页会暂停播放，保留各页的视角、缩放、零件显隐、剖切、参数和时间轴位置。再次打开同一文件会选中已有页。点缩略图右上角的 × 关闭页面，源文件和已保存的批注、量尺都会保留。页面列表属于本次预览，关闭服务后需重新选择文件。
+
+命令行可在同一个预览命令后连续给出多个文件路径。
+
+~~~powershell
+python -B $cm preview .\plate.step .\cover.stl .\slide.py
+~~~
+
 ## 三维视角
 
 按住左键上下拖动，可以连续翻过模型顶部或底部。翻到背面后，横向拖动仍沿屏幕水平方向旋转。右键拖动平移，滚轮或中键上下拖动缩放。
@@ -132,6 +146,8 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 详见[环境与预览](skills/cadmotion/references/environment.md)、[建模与装配](skills/cadmotion/references/modeling.md)和[验证与交付](skills/cadmotion/references/validation.md)。
 
 ## 开发验证
+
+用带 Playwright 的解释器运行 `python -B tests/pages_browser.py <CAD解释器路径>`，验证缩略图、排序、同名文件、页面切换、视角与参数隔离、错误恢复和关闭页面。
 
 `python -B tests/assembly_browser.py <CAD解释器路径>` 使用 Edge 和 Playwright 验证三级显隐、标签继承、参考平面复用和批注选取。
 
