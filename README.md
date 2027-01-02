@@ -54,6 +54,8 @@ python -B $cm preview .\plate.step .\cover.stl .\slide.py
 
 ## 三维智能量尺
 
+按 **M** 后悬停即可读数。面显示扣除孔洞后的面积，直线边及其中点显示整条边长，圆边和圆心显示直径。圆弧还显示弧长，圆柱面同时显示面积和直径。点选第一项后，读数暂留在右侧，便于与第二项比较。网格近似值带 ≈。
+
 顶部「量尺」和「批注」右侧各有一个眼睛。点眼睛只切换对应标注的显示，点左侧按钮进入或退出工具。两种标注可单独查看，也可同时隐藏。量尺眼睛与侧栏的「隐藏量尺」同步。
 
 按 **M**，把鼠标移到零件上，等吸附提示出现后依次点选两处。可跨零件、混合选取点、边与面。量孔距用两个圆心，量净空用两条边或两个面。完成后读数留在模型上，拖动读数即可排版。
@@ -163,7 +165,7 @@ STEP 支持实体操作，STL 按网格预览。浏览器检查当前可见件�
 
 `python -B tests/assembly_browser.py <CAD解释器路径>` 使用 Edge 和 Playwright 验证三级显隐、标签继承、参考平面复用和批注选取。
 
-`python -B tests/ruler.py` 覆盖六种点线面组合、圆心与圆弧、装配运动、网格与保存格式。用带 Playwright 的解释器运行 `python -B tests/ruler_browser.py <CAD解释器路径>` 验证吸附、显示开关、批注关联、移动更新与剪贴板图像。
+`node tests/ruler_metrics.mjs` 检查旋转、缩放、圆弧、圆柱和网格的吸附读数。`python -B tests/ruler.py` 覆盖六种点线面组合、圆心与圆弧、装配运动、网格与保存格式。用带 Playwright 的解释器运行 `python -B tests/ruler_browser.py <CAD解释器路径>` 验证吸附、显示开关、批注关联、移动更新与剪贴板图像。
 
 用带 Playwright 的解释器运行 `python -B tests/sketch_browser.py`，覆盖绘制、吸附、尺寸联动、撤销、保存与重开。安装 playwright-core 后，可用 `node tests/desktop.cjs <CadMotion.exe 路径> <新的测试目录>` 验证 Windows 桌面交付、取消和内置 CAD 服务，包括四元数连续翻转、视角适配和复位。
 

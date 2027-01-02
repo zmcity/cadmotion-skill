@@ -1,10 +1,109 @@
-import { Matrix4 } from "./three.js";
+import { Matrix4, Vector3 } from "./three.js";
 import { snap, isPoint, label, names, localPoint, screen, faceOverlay, faceRange } from "./ruler_pick.js";
 const $ = (id) => document.getElementById(id);
 const blue = "#08669b",
   amber = "#bd4e0f";
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const length = (d) => (d > 1e-8 && d < 0.001 ? "<0.001" : d.toFixed(3));
+function featureName({ ref, edge, face }) {
+  if (ref.kind === "edge") {
+    if (edge?.kind === "LINE") return "直线边";
+    if (edge?.kind === "CIRCLE") return edge.closed ? "圆边" : "圆弧边";
+    if (edge?.kind === "ELLIPSE") return "椭圆边";
+  }
+  if (ref.kind === "center" && edge?.kind === "ELLIPSE") return "椭圆中心";
+  if (face?.kind === "CYLINDER") return "圆柱面";
+  return names[ref.kind];
+}
+// Use the part's linear transform only. Camera zoom and foreshortening never enter the values.
+function planeMetric(axis, m) {
+  const n = localPoint(axis).normalize();
+  const u = new Vector3(Math.abs(n.x) < 0.9 ? 1 : 0, Math.abs(n.x) < 0.9 ? 0 : 1, 0).cross(n).normalize();
+  const v = n.clone().cross(u);
+  u.applyMatrix4(m);
+  v.applyMatrix4(m);
+  n.applyMatrix4(m);
+  const a = u.lengthSq(),
+    b = v.lengthSq(),
+    c = u.dot(v);
+  // Singular values of the transformed circular plane give the two true axis scales.
+  const major = Math.sqrt((a + b + Math.hypot(a - b, 2 * c)) / 2);
+  const area = u.clone().cross(v).length();
+  const minor = area / major;
+  const round = Math.abs(major - minor) <= major * 1e-8;
+  const perpendicular = Math.hypot(n.dot(u), n.dot(v)) <= 1e-8 * n.length() * major;
+  return { area, major, minor, round, perpendicular, axial: n.length() };
+}
+function uniformScale(m) {
+  const [x, y, z] = [0, 1, 2].map((i) => new Vector3().setFromMatrixColumn(m, i));
+  const s = x.lengthSq();
+  const distortion = Math.max(
+    Math.abs(y.lengthSq() - s),
+    Math.abs(z.lengthSq() - s),
+    Math.abs(x.dot(y)),
+    Math.abs(x.dot(z)),
+    Math.abs(y.dot(z)),
+  );
+  return distortion <= s * 1e-8 ? Math.sqrt(s) : null;
+}
+function meshPoint(geo, i, m) {
+  return new Vector3().fromBufferAttribute(geo.attributes.position, geo.index.getX(i)).applyMatrix4(m);
+}
+function meshArea(geo, face, m) {
+  let sum = 0;
+  for (let i = 3 * face.first; i < 3 * (face.first + face.count); i += 3) {
+    const a = meshPoint(geo, i, m),
+      b = meshPoint(geo, i + 1, m),
+      c = meshPoint(geo, i + 2, m);
+    sum += b.sub(a).cross(c.sub(a)).length() / 2;
+  }
+  return sum;
+}
+// Derived values live on the transient pick only, never on the saved topology reference.
+export function featureMetric({ part, ref, face, edge }) {
+  const m = part.node.matrix.clone().setPosition(0, 0, 0);
+  const { kind, index } = ref;
+  const area = (n, approx = false) => "面积 " + (approx ? "≈ " : "") + length(n) + " mm²";
+  const size = (name, n, approx = false) => name + " " + (approx ? "≈ " : "") + length(n) + " mm";
+  const diameter = (n) => "直径 Ø" + length(n) + " mm";
+  if (kind === "triangle") return area(meshArea(part.geo, face, m), true);
+  if (kind === "segment" || kind === "meshMid") {
+    const next = index % 3 === 2 ? index - 2 : index + 1;
+    return size("长度", meshPoint(part.geo, index, m).distanceTo(meshPoint(part.geo, next, m)), true);
+  }
+  if (face) {
+    if (face.kind === "PLANE") return area(face.area_mm2 * planeMetric(face.normal, m).area);
+    if (face.kind === "CYLINDER") {
+      const s = planeMetric(face.normal, m);
+      if (s.round && s.perpendicular)
+        return [area(face.area_mm2 * s.major * s.axial), diameter(face.diameter_mm * s.major)].join("\n");
+    }
+    const scale = uniformScale(m);
+    return scale === null ? area(meshArea(part.geo, face, m), true) : area(face.area_mm2 * scale * scale);
+  }
+  if (!edge) return "";
+  if (edge.kind === "CIRCLE") {
+    const s = planeMetric(edge.normal, m);
+    if (!s.round)
+      return [size("长轴", edge.diameter_mm * s.major), size("短轴", edge.diameter_mm * s.minor)].join(
+        "\n",
+      );
+    const d = diameter(edge.diameter_mm * s.major);
+    return edge.closed ? d : d + "\n" + size("弧长", edge.length_mm * s.major);
+  }
+  if (kind === "center") return "";
+  const scale = uniformScale(m);
+  if (scale !== null) return size("长度", edge.length_mm * scale);
+  let total = 0,
+    previous = localPoint(edge.points[0]).applyMatrix4(m);
+  for (let i = 1; i < edge.points.length; i++) {
+    const next = localPoint(edge.points[i]).applyMatrix4(m);
+    total += previous.distanceTo(next);
+    previous = next;
+  }
+  return size("长度", total, edge.kind !== "LINE");
+}
+
 // Rigid motion shared by the two targets preserves their local closest points.
 function signature([a, b]) {
   const relative = a.clone().invert().multiply(b);
@@ -220,6 +319,12 @@ export function createRuler(view) {
         ? "已选 " + names[first.ref.kind] + " · 选择第二项"
         : "选择第一个对象";
     $("rulerCancel").hidden = !first;
+    if (first) first.matrix = first.part.node.matrix.clone();
+    const detail = first && featureMetric(first);
+    $("rulerFirst").hidden = !detail;
+    $("rulerFirst").textContent = detail
+      ? "A · " + featureName(first) + " · " + first.part.name + "\n" + detail
+      : "";
   }
   function leaveHover() {
     pendingPointer = hover = null;
@@ -455,6 +560,7 @@ export function createRuler(view) {
   }
   function update() {
     if (!file || !features) return;
+    if (first && !first.matrix.equals(first.part.node.matrix)) hint();
     if (pendingPointer && enabled) {
       const e = pendingPointer;
       pendingPointer = null;
@@ -463,9 +569,16 @@ export function createRuler(view) {
       tip.hidden = !hover;
       if (hover) {
         const rect = viewport.getBoundingClientRect();
-        tip.textContent = names[hover.ref.kind] + " · " + hover.part.name;
-        tip.style.left = clamp(e.clientX - rect.left + 16, 4, rect.width - tip.offsetWidth - 5) + "px";
-        tip.style.top = clamp(e.clientY - rect.top - 38, 6, rect.height - tip.offsetHeight - 6) + "px";
+        $("rulerTarget").textContent = featureName(hover) + " · " + hover.part.name;
+        $("rulerMetric").textContent = featureMetric(hover);
+        const x = e.clientX - rect.left,
+          y = e.clientY - rect.top;
+        const tw = tip.offsetWidth,
+          th = tip.offsetHeight;
+        const left = x + 22 + tw <= rect.width - 5 ? x + 22 : x - 22 - tw;
+        const top = y - 18 - th >= 4 ? y - 18 - th : y + 18;
+        tip.style.left = clamp(left, 4, rect.width - tw - 5) + "px";
+        tip.style.top = clamp(top, 4, rect.height - th - 5) + "px";
       }
     }
     const queue = [];
@@ -687,7 +800,7 @@ export function createRuler(view) {
       }
       return;
     }
-    if (e.buttons || !enabled || !features) return;
+    if (e.buttons || !enabled) return;
     if (boxAt(e)) {
       leaveHover();
       return;

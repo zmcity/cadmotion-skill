@@ -1,5 +1,6 @@
 """Headless distances for bounded features, transforms and per-annotation fields."""
 
+import math
 import sys
 import tempfile
 import unittest
@@ -70,6 +71,9 @@ class Dimensions(unittest.TestCase):
         self.measure(self.ref("mid", edge(6)["index"]), edge(-6), 12)
         self.measure(self.ref("surface", self.face(-5)["index"], [-4.9, 0, 0]), self.face(5), 10)
         self.assertEqual(sum(row["count"] for row in self.f["faces"]), 12)
+        self.assertEqual({round(r["length_mm"]) for r in self.f["edges"]}, {8, 10, 12})
+        self.assertEqual({round(r["area_mm2"]) for r in self.f["faces"]}, {80, 96, 120})
+        self.assertTrue(all("diameter_mm" not in r for r in self.f["edges"]))
 
     def test_circular_features_and_steps(self):
         shape = b.Box(60, 36, 8)
@@ -89,6 +93,27 @@ class Dimensions(unittest.TestCase):
         self.measure(self.ref("center", a), self.ref("edge", a), 4)
         walls = [self.ref("face", f["index"]) for f in self.f["faces"] if f["kind"] == "CYLINDER"]
         self.measure(*walls, 22)
+        self.assertAlmostEqual(max(f["area_mm2"] for f in self.f["faces"]), 60 * 36 - 32 * math.pi)
+        for e in rings:
+            self.assertEqual(e["diameter_mm"], 8)
+            self.assertTrue(e["closed"])
+            self.assertIsNotNone(e["seam"])
+            self.assertAlmostEqual(e["length_mm"], 8 * math.pi)
+        for f in self.f["faces"]:
+            if f["kind"] == "CYLINDER":
+                self.assertAlmostEqual(f["diameter_mm"], 8)
+                self.assertAlmostEqual(f["area_mm2"], 64 * math.pi)
+
+    def test_partial_circle_and_ellipse(self):
+        self.build('show(Rot(0,90,0) * CenterArc((0,0), 6, 20, 150), name="arc")')
+        arc = self.f["edges"][0]
+        self.assertFalse(arc["closed"])
+        self.assertAlmostEqual(arc["diameter_mm"], 12)
+        self.assertAlmostEqual(arc["length_mm"], 5 * math.pi)
+        self.assertAlmostEqual(abs(arc["normal"][0]), 1)
+        self.build('show(Ellipse(8, 5), name="ellipse")')
+        self.assertNotIn("diameter_mm", self.f["edges"][0])
+        self.assertAlmostEqual(self.f["faces"][0]["area_mm2"], 40 * math.pi)
 
     def test_motion_and_invalidations(self):
         self.build('show(Box(10,12,8),name="a")\nshow(Pos(20,0,0)*Box(10,12,8),name="b")')

@@ -39,10 +39,40 @@
   background: #123b56f5;
   padding: 6px 10px;
   border-radius: 6px;
+  width: max-content;
   max-width: 88%;
   font-size: 12px;
   box-shadow: 0 2px 8px #15324824;
   z-index: 2;
+}
+#rulerTarget {
+  display: block;
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#rulerMetric:not(:empty) {
+  display: block;
+  margin-top: 2px;
+  color: #a8edff;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-line;
+}
+#rulerFirst {
+  padding: 7px 10px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 600;
+  color: #88410a;
+  border-left: 3px solid #cf7728;
+  border-radius: 5px;
+  background: #fff4e6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 #rulerDock {
   position: absolute;

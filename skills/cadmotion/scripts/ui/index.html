@@ -147,7 +147,9 @@
         <div id="stage">
           <div id="view"></div>
           <canvas id="rulerLayer" hidden aria-label="固定量尺"></canvas>
-          <div id="rulerTip" hidden></div>
+          <div id="rulerTip" role="status" hidden>
+            <span id="rulerTarget"></span><strong id="rulerMetric"></strong>
+          </div>
           <div id="rulerDock" hidden>
             <div role="group" aria-label="测量吸附类型">
               <button data-snap="auto" aria-pressed="true">自动</button>
@@ -248,8 +250,9 @@
             <button id="rulerEnd" class="primary">完成</button>
           </div>
           <p id="rulerHelp">
-            选择两项测最短距离。X、Y、Z 为两端在世界轴上的距离。拖动读数排版，按住 Alt 取表面点。
+            悬停查看面积、长度或直径。选择两项测最短距离。X、Y、Z 为世界轴分量。拖动读数排版，按住 Alt 取表面点。
           </p>
+          <div id="rulerFirst" hidden></div>
           <div id="rulerActions">
             <button id="rulerVisible">隐藏量尺</button><button id="rulerClear">清空</button>
           </div>

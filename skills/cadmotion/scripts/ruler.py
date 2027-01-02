@@ -14,24 +14,42 @@ def coords(v):
     return [float(n) for n in v]
 
 
-def edge_record(e):
+def edge_record(e, length, vertices):
     kind = e.geom_type.name
     if kind == "LINE":
         pts = [e @ 0, e @ 1]
     else:
         # Sampling is for screen picking only. Distance uses the original trimmed edge.
         try:
-            pts = e.positions(deflection=max(0.005, e.length / 8000))
+            pts = e.positions(deflection=max(0.005, length / 8000))
         except (TypeError, ValueError, RuntimeError):
             pts = []
         if len(pts) < 3 or len(pts) > 257:
             pts = [e @ (k / 80) for k in range(81)]
-    return dict(
+    record = dict(
         kind=kind,
+        length_mm=length,
         points=[coords(p) for p in pts],
         mid=None if e.is_closed else coords(e @ 0.5),
         center=coords(e.arc_center) if kind in ("CIRCLE", "ELLIPSE") else None,
     )
+    if kind == "CIRCLE":
+        record.update(diameter_mm=2 * e.radius, normal=coords(e.normal()), closed=e.is_closed)
+        if e.is_closed:
+            # Auto snap prioritises the coincident endpoint of a closed edge.
+            record["seam"] = vertices.get(next(iter(e.vertices()), None))
+    return record
+
+
+def face_record(face, index, first, count):
+    # Use trimmed CAD geometry (including inner wires), never the projected outline.
+    kind = face.geom_type.name
+    record = dict(first=first, count=count, index=index, kind=kind, area_mm2=face.area)
+    if kind == "PLANE":
+        record["normal"] = coords(face.normal_at())
+    elif kind == "CYLINDER":
+        record.update(diameter_mm=2 * face.radius, normal=coords(face.axis_of_rotation.direction))
+    return record
 
 
 class Part:
@@ -54,12 +72,14 @@ class Part:
                 mesh = True
                 break
             count = tri.NbTriangles()
-            ranges.append(dict(first=start, count=count, index=i, kind=face.geom_type.name))
+            ranges.append(face_record(face, i, start, count))
             start += count
         if start * 3 != self.meta["nf"]:
             mesh = True
         self.edges = [] if mesh else list(self.shape.edges())
-        self.vertices = [] if mesh else [coords(v.center()) for v in self.shape.vertices()]
+        vertices = [] if mesh else list(self.shape.vertices())
+        self.vertices = [coords(v.center()) for v in vertices]
+        vertex_ids = {v: i for i, v in enumerate(vertices)}
         edges = []
         seams = set()
         if not mesh:
@@ -72,9 +92,10 @@ class Part:
                     )
         for i, e in enumerate(self.edges):
             # Skip parametric seams on closed surfaces; they are not physical edges.
-            if e.length < 1e-8 or hash(e) in seams:
+            length = e.length
+            if length < 1e-8 or hash(e) in seams:
                 continue
-            edges.append(dict(index=i, **edge_record(e)))
+            edges.append(dict(index=i, **edge_record(e, length, vertex_ids)))
         topology = (
             len(self.vertices),
             [(e["index"], e["kind"]) for e in edges],

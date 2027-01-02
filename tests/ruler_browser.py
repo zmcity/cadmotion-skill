@@ -55,7 +55,7 @@ def check(page, url, model):
     def capture(name):
         page.evaluate("delete document.body.dataset.done")
         loc("#capture").click()
-        expect(loc("body")).to_have_attribute("data-done", "1")
+        expect(loc("body")).to_have_attribute("data-done", "1", timeout=20000)
         data = base64.b64decode(page.evaluate('window.image.split(",")[1]'))
         assert data.startswith(b"\x89PNG") and len(data) > 40000
         (folder / (name + ".png")).write_bytes(data)
@@ -71,12 +71,43 @@ def check(page, url, model):
         expect(eye).to_have_attribute("aria-pressed", "true")
     page.keyboard.press("m")
     expect(loc("#rulerHint")).to_contain_text("第一个")
+    # Use a top view with known world-to-screen scale to test the actual rendered tip.
+    loc("#frontView").click()
+    loc('#axis [data-dir="3"] text').click()
+    view = loc("#view").bounding_box()
+    scale = view["width"] / (84 * 1.3)
+
+    def hover(x, y, expected, name=None):
+        page.mouse.move(
+            view["x"] + view["width"] / 2 + (x - 12) * scale,
+            view["y"] + view["height"] * 0.512 - y * scale,
+        )
+        expect(loc("#rulerTip")).to_be_visible()
+        expect(loc("#rulerMetric")).to_have_text(expected)
+        if name:
+            loc("#stage").screenshot(path=folder / (name + ".png"))
+
+    hover(-5, 7, "面积 2059.469 mm²", "area")
+    hover(-8, 18, "长度 60.000 mm", "length")
+    hover(0, 18, "长度 60.000 mm")
+    expect(loc("#rulerTarget")).to_contain_text("边中点")
+    hover(-15, 4, "直径 Ø8.000 mm", "diameter")
+    hover(-15, 0, "直径 Ø8.000 mm")
+    expect(loc("#rulerTarget")).to_contain_text("圆心")
+    hover(-11, 0, "直径 Ø8.000 mm")
+    hover(-30, 18, "")
+    page.mouse.move(315, 190)
+    expect(loc("#rulerTip")).to_be_hidden()
+    expect(cards).to_have_count(0)
+    loc("#reset").click()
     hit(554, 331, "圆心")
+    expect(loc("#rulerFirst")).to_contain_text("直径 Ø8.000 mm")
     ruler_eye.click()
     expect(loc("#rulerHint")).to_contain_text("选择第二项")
     expect(loc("#rulerVisible")).to_have_text("显示量尺")
     hit(723, 402, "圆心")
     expect(cards.first).to_contain_text("30.000 mm")
+    expect(loc("#rulerFirst")).to_be_hidden()
     wait_save()
     expect(ruler_eye).to_have_attribute("aria-pressed", "false")
     loc("#rulerVisible").click()

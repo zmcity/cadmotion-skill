@@ -94,7 +94,7 @@ export function snap(view, features, event, mode) {
       const ref = { kind, index, at, part: p.name, stamp };
       result.push({ ref, part: p, wp, px, py, z, d, priority, ...detail });
     }
-    function segment(a, b, i, kind, curve) {
+    function segment(a, b, i, kind, curve, edge) {
       const start = project(a),
         end = project(b);
       const dx = end[0] - start[0],
@@ -107,17 +107,17 @@ export function snap(view, features, event, mode) {
         a.map((v, k) => v + (b[k] - v) * t),
         1,
         radius * 0.82,
-        { curve },
+        { curve, edge },
       );
     }
     if (!f.mesh) {
       if (points) f.vertices.forEach((at, i) => offer("vertex", i, at, 0, radius));
       for (const e of f.edges) {
-        if (points && e.center) offer("center", e.index, e.center, 0, radius * 1.18);
-        if (points && e.mid) offer("mid", e.index, e.mid, 0, radius * 0.85);
+        if (points && e.center) offer("center", e.index, e.center, 0, radius * 1.18, { edge: e });
+        if (points && e.mid) offer("mid", e.index, e.mid, 0, radius * 0.85, { edge: e });
         if (lines)
           for (let j = 1; j < e.points.length; j++)
-            segment(e.points[j - 1], e.points[j], e.index, "edge", e.points);
+            segment(e.points[j - 1], e.points[j], e.index, "edge", e.points, e);
       }
     }
     if (p !== hit?.part) continue;
@@ -168,6 +168,10 @@ export function snap(view, features, event, mode) {
           -pixel * 0.7 - 1e-5
       )
         continue;
+    }
+    if (candidate.ref.kind === "vertex") {
+      const edges = features.get(candidate.part.name).edges;
+      candidate.edge = edges.find((e) => e.seam === candidate.ref.index);
     }
     return candidate;
   }
